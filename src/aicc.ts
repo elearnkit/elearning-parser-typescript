@@ -1,4 +1,4 @@
-import { failure, type AiccPrerequisite, type ParseResult } from './types.ts';
+import { diagnostics, failure, type AiccPrerequisite, type ParseResult } from './types.ts';
 
 function readCourse(text: string): Map<string, string> {
   const fields = new Map<string, string>();
@@ -110,20 +110,23 @@ export function parseAicc(files: ReadonlyMap<string, string>): ParseResult | und
 
     const course = readCourse(files.get(manifestFile)!);
     const title = course.get('course_title');
-    if (!title) return failure('PARSE', 'AICC_MISSING_TITLE');
+    if (!title) return failure('PARSE', [manifestFile, 'AICC_MISSING_TITLE']);
     const identifier = course.get('course_id');
     const units = readTable(files.get(au)!);
     const descriptors = readTable(files.get(des)!);
     const structure = readTable(files.get(cst)!);
     if (!identifier || !units || !descriptors || !structure) return failure('PARSE');
-    const launchUrl = units[0]?.file_name;
-    if (!launchUrl) return failure('PARSE', 'AICC_MISSING_LAUNCH_URL');
+    const root = structure.find(row => row.block?.toUpperCase() === 'ROOT') ?? structure[0];
+    const launchUnit = units.find(unit => unit.system_id === root?.member);
+    if (!launchUnit) return failure('PARSE');
+    const launchUrl = launchUnit.file_name;
+    if (!launchUrl) return failure('PARSE', [manifestFile, 'AICC_MISSING_LAUNCH_URL']);
     const unitIds: string[] = [];
     for (const unit of units) {
       if (!unit.system_id) return failure('PARSE');
       unitIds.push(unit.system_id);
     }
-    const description = descriptors.find(row => row.system_id === unitIds[0])?.description;
+    const description = descriptors.find(row => row.system_id === launchUnit.system_id)?.description;
     const prerequisites: AiccPrerequisite[] = [];
     for (const row of structure) {
       if (!row.prerequisites) continue;
@@ -136,7 +139,7 @@ export function parseAicc(files: ReadonlyMap<string, string>): ParseResult | und
       moduleType: 'AICC', edition: 'AICC', manifestFile, identifier, title,
       description: description || null, launchUrl, version: course.get('version') || null,
       durationSeconds: 0, multipleLaunchableUnits: unitIds.length > 1, xapiEnabled: false,
-      errors: [], warnings: [], details: { unitIds, prerequisites },
+      ...diagnostics(manifestFile), details: { unitIds, prerequisites },
     };
   }
   return undefined;

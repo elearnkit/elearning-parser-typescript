@@ -1,4 +1,12 @@
+export interface Diagnostic {
+  code: string;
+  severity: 'ERROR' | 'WARNING';
+  /** Package-relative source filename, independent of the input adapter. */
+  location: string;
+}
+
 export interface Diagnostics {
+  diagnostics: Diagnostic[];
   errors: string[];
   warnings: string[];
 }
@@ -32,10 +40,14 @@ interface Formats {
   SCORM_12: {
     masteryScores: Record<string, number>;
     prerequisites: Record<string, string>;
+    timeLimitActions?: Record<string, string>;
   };
   SCORM_2004: {
     completionThresholds: Record<string, CompletionThreshold>;
     sequencingLevel: SequencingLevel;
+    primaryObjectives?: Record<string, string>;
+    rollupActions?: Record<string, string[]>;
+    hiddenNavigation?: Record<string, string[]>;
   };
   CMI5: {
     unitIds: string[];
@@ -48,6 +60,8 @@ interface Formats {
     activityIds: string[];
     localizedNames: Record<string, string>;
     activityType: string;
+    localizedLaunches?: Record<string, string>;
+    extensions?: Record<string, string>;
   };
   AICC: {
     unitIds: string[];
@@ -80,6 +94,16 @@ export type ModuleMetadata = {
 
 export type ParseResult = ModuleMetadata | ParseFailure;
 
-export function failure(error: ParseFailure['error'], ...errors: string[]): ParseFailure {
-  return { error, errors: errors.sort(), warnings: [] };
+export function diagnostics(location: string, errors: string[] = [], warnings: string[] = []): Diagnostics {
+  return {
+    errors: errors.sort(), warnings: warnings.sort(),
+    diagnostics: [
+      ...errors.map(code => ({ code, severity: 'ERROR' as const, location })),
+      ...warnings.map(code => ({ code, severity: 'WARNING' as const, location })),
+    ],
+  };
+}
+
+export function failure(error: ParseFailure['error'], issue?: [string, string]): ParseFailure {
+  return { error, ...(issue ? diagnostics(issue[0], [issue[1]]) : diagnostics('')) };
 }

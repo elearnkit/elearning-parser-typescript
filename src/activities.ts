@@ -1,4 +1,4 @@
-import { failure, type ContextTemplate, type ParseResult } from './types.ts';
+import { diagnostics, failure, type ContextTemplate, type ParseResult } from './types.ts';
 import { xml, type Element } from './xml.ts';
 
 function template(node: Element): ContextTemplate | null {
@@ -17,10 +17,10 @@ export function parseCmi5(source: string, manifestFile: string): ParseResult {
   const course = root?.child('course');
   if (!root || root.name !== 'courseStructure' || !course) return failure('PARSE');
   const title = course.child('title')?.value('langstring');
-  if (!title) return failure('PARSE', 'CMI5_MISSING_TITLE');
+  if (!title) return failure('PARSE', [manifestFile, 'CMI5_MISSING_TITLE']);
   const units = Array.from(root.descendants('au'));
   const launchUrl = units[0]?.value('url');
-  if (!launchUrl) return failure('PARSE', 'CMI5_MISSING_LAUNCH_URL');
+  if (!launchUrl) return failure('PARSE', [manifestFile, 'CMI5_MISSING_LAUNCH_URL']);
   const scores = new Map<string, number>();
   const criteria = new Map<string, string>();
   const contexts = new Map<string, ContextTemplate>();
@@ -38,7 +38,7 @@ export function parseCmi5(source: string, manifestFile: string): ParseResult {
     identifier: course.attr.id ?? '',
     description: course.child('description')?.value('langstring') || null,
     version: null, durationSeconds: 0, xapiEnabled: true, multipleLaunchableUnits: false,
-    errors: [], warnings: [],
+    ...diagnostics(manifestFile),
     details: {
       unitIds: units.map(unit => unit.attr.id),
       moveOn: Object.fromEntries(criteria),
@@ -55,19 +55,35 @@ export function parseTinCan(source: string, manifestFile: string): ParseResult {
   const first = activities?.[0];
   if (root?.name !== 'tincan' || !activities || !first) return failure('PARSE');
   const title = first.value('name');
-  if (!title) return failure('PARSE', 'XAPI_MISSING_TITLE');
+  if (!title) return failure('PARSE', [manifestFile, 'XAPI_MISSING_TITLE']);
+  const launches = first.all('launch');
+  const extensions = new Map<string, string>();
+  const ns = 'https://elearnkit.dev/ns/tincan';
+  for (const group of first.all('extensions')) {
+    if (group.namespace !== ns) continue;
+    for (const entry of group.all('extension')) {
+      const key = entry.attr.key?.trim();
+      if (entry.namespace === ns && key) extensions.set(key, entry.text.trim());
+    }
+  }
   const launchUrl = first.value('launch');
-  if (!launchUrl) return failure('PARSE', 'XAPI_MISSING_LAUNCH_URL');
+  if (!launchUrl) return failure('PARSE', [manifestFile, 'XAPI_MISSING_LAUNCH_URL']);
   return {
     moduleType: 'XAPI', edition: 'XAPI', manifestFile, title, launchUrl,
     identifier: first.attr.id ?? '', description: first.value('description') || null,
     version: null, durationSeconds: 0, xapiEnabled: true, multipleLaunchableUnits: false,
-    errors: [], warnings: [],
+    ...diagnostics(manifestFile),
     details: {
       activityIds: activities.map(a => a.attr.id),
       localizedNames: Object.fromEntries(first.all('name').map(name => [
         name.attr.lang?.trim() || 'und', name.text.trim(),
       ])),
+      ...(extensions.size && { extensions: Object.fromEntries(extensions) }),
+      ...(launches.length > 1 && {
+        localizedLaunches: Object.fromEntries(launches.map(node => [
+          node.attr.lang?.trim() || 'und', node.text.trim(),
+        ])),
+      }),
       activityType: first.attr.type ?? '',
     },
   };

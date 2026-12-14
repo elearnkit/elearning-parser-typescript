@@ -167,6 +167,30 @@ Here `storage` is your application's client. Listings can be synchronous or
 asynchronous iterables. Reads can return text, bytes, an ArrayBuffer or a Blob.
 Listing and read failures reject the promise, as do unsuccessful HTTP responses.
 
+## Reading a report
+
+Every result includes `diagnostics`. Each entry contains a stable `code`, an
+`ERROR` or `WARNING` severity, and the package-relative source filename in
+`location`. The existing `errors` and `warnings` arrays keep repeated codes.
+Check for a fatal `error` even when the diagnostic list is empty.
+
+```ts
+const result = await parseZip(file);
+for (const { severity, location, code } of result.diagnostics) {
+  console.log(severity, location, code);
+}
+if (!('error' in result) && result.moduleType === 'SCORM_2004') {
+  console.log(result.details.primaryObjectives, result.details.hiddenNavigation);
+}
+```
+
+SCORM 1.2 exposes declared item time limit actions. SCORM 2004 includes
+primary objective IDs, rollup actions in declaration order and hidden navigation
+controls. AICC uses the first ROOT member in the course structure to resolve the
+launch file and descriptor, preserving the AU file's unit order. Multiple Tin Can
+launches and eLearnKit text extensions describe the first activity only.
+See the [shared contract](https://github.com/elearnkit/elearning-parser-spec/blob/06bec6f09071e92c5ee0666af46beee660a51104/specification/contract.md).
+
 ## Scope
 
 The implementation targets the [shared parser specification](https://github.com/elearnkit/elearning-parser-spec)
