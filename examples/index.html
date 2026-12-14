@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Course package preview · eLearnKit</title>
+    <style>
+      body { margin: 6vh auto; max-width: 46rem; padding: 1rem; color: #16334a; font: 1rem/1.55 system-ui; }
+      header { font-weight: bold; color: #066661; }
+      label { display: block; font-weight: 600; margin-bottom: .5rem; }
+      input, button { font: inherit; max-width: 100%; }
+      button, ::file-selector-button { border: 0; border-radius: .4rem; padding: .6rem 1rem;
+        background: #066661; color: white; margin-right: .75rem; cursor: pointer; }
+      button:disabled { opacity: .5; cursor: default; }
+      pre { background: #eef4f6; padding: 1rem; border-radius: .5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+    </style>
+  </head>
+  <body>
+    <header>eLearnKit</header>
+    <h1>Preview a course package</h1>
+    <p>Select a SCORM, AICC, cmi5 or Tin Can ZIP. Inspection happens in this browser.
+      Selecting a file sends nothing to the server.</p>
+    <label for="course">Course ZIP</label>
+    <input id="course" type="file" accept=".zip,application/zip">
+    <p role="status">Waiting for a file.</p>
+    <pre id="result" hidden></pre>
+    <button type="button" disabled hidden>Upload course</button>
+    <script type="module" src="./preview.js"></script>
+  </body>
+</html>

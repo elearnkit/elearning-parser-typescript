@@ -1,0 +1,143 @@
+import { failure, type AiccPrerequisite, type ParseResult } from './types.js';
+
+function readCourse(text: string): Map<string, string> {
+  const fields = new Map<string, string>();
+  let inCourse = false;
+  for (const raw of text.split(/\r\n?|\n/)) {
+    const line = raw.trim();
+    if (line.startsWith('[')) {
+      inCourse = line.toLowerCase() === '[course]';
+      continue;
+    }
+    const equals = line.indexOf('=');
+    if (inCourse && equals > 0) {
+      fields.set(line.slice(0, equals).trim().toLowerCase(), line.slice(equals + 1).trim());
+    }
+  }
+  return fields;
+}
+
+// Records can span lines. A doubled quote inside a quoted field is literal.
+function readTable(text: string): Record<string, string>[] | undefined {
+  const rows: Record<string, string>[] = [];
+  let columns: string[] | undefined;
+  let record: string[] = [];
+  let field = '';
+  let quoted = false;
+  const source = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n') + '\n';
+
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (ch === '"') {
+      if (quoted && source[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (!quoted && (ch === ',' || ch === '\n')) {
+      record.push(field.trim());
+      field = '';
+      if (ch === '\n') {
+        if (record.some(Boolean)) {
+          if (!columns) {
+            columns = record.map(name => name.toLowerCase());
+          } else {
+            rows.push(Object.fromEntries(columns.map((name, n) => [name, record[n] ?? ''])));
+          }
+        }
+        record = [];
+      }
+    } else {
+      field += ch;
+    }
+  }
+  return quoted || !columns ? undefined : rows;
+}
+
+const precedence = new Map([['NOT', 3], ['AND', 2], ['OR', 1]]);
+const symbols = new Map([['!', 'NOT'], ['&', 'AND'], ['|', 'OR']]);
+
+// Convert infix prerequisites to postfix without evaluating learner state.
+function prerequisite(unitId: string, expression: string): AiccPrerequisite | undefined {
+  const operators: string[] = [];
+  const postfix: string[] = [];
+  const optional = new Set<string>();
+  let expectOperand = true;
+  let star = false;
+  for (const [token] of expression.matchAll(/[()!&|*]|[^\s()!&|*]+/g)) {
+    const op = symbols.get(token) ?? token.toUpperCase();
+    if (star && (precedence.has(op) || ['(', ')', '*'].includes(token))) return undefined;
+    if (token === '(' || op === 'NOT') {
+      if (!expectOperand) return undefined;
+      operators.push(op);
+    } else if (token === ')') {
+      if (expectOperand) return undefined;
+      while (operators.length && operators.at(-1) !== '(') postfix.push(operators.pop()!);
+      if (operators.pop() !== '(') return undefined;
+    } else if (op === 'AND' || op === 'OR') {
+      if (expectOperand) return undefined;
+      while ((precedence.get(operators.at(-1) ?? '') ?? 0) >= precedence.get(op)!) {
+        postfix.push(operators.pop()!);
+      }
+      operators.push(op);
+      expectOperand = true;
+    } else if (token === '*') {
+      if (!expectOperand) return undefined;
+      star = true;
+    } else {
+      if (!expectOperand) return undefined;
+      if (star) optional.add(token);
+      postfix.push(token);
+      star = false;
+      expectOperand = false;
+    }
+  }
+  if (expectOperand || operators.includes('(')) return undefined;
+  return { unitId, postfix: postfix.concat(operators.reverse()), optional: [...optional] };
+}
+
+export function parseAicc(files: ReadonlyMap<string, string>): ParseResult | undefined {
+  const entries = new Map<string, string>();
+  for (const name of files.keys()) entries.set(name.toLowerCase(), name);
+  for (const [name, manifestFile] of entries) {
+    if (!name.endsWith('.crs')) continue;
+    const stem = name.slice(0, -4);
+    const au = entries.get(stem + '.au');
+    const des = entries.get(stem + '.des');
+    const cst = entries.get(stem + '.cst');
+    if (!au || !des || !cst) continue;
+
+    const course = readCourse(files.get(manifestFile)!);
+    const title = course.get('course_title');
+    if (!title) return failure('PARSE', 'AICC_MISSING_TITLE');
+    const identifier = course.get('course_id');
+    const units = readTable(files.get(au)!);
+    const descriptors = readTable(files.get(des)!);
+    const structure = readTable(files.get(cst)!);
+    if (!identifier || !units || !descriptors || !structure) return failure('PARSE');
+    const launchUrl = units[0]?.file_name;
+    if (!launchUrl) return failure('PARSE', 'AICC_MISSING_LAUNCH_URL');
+    const unitIds: string[] = [];
+    for (const unit of units) {
+      if (!unit.system_id) return failure('PARSE');
+      unitIds.push(unit.system_id);
+    }
+    const description = descriptors.find(row => row.system_id === unitIds[0])?.description;
+    const prerequisites: AiccPrerequisite[] = [];
+    for (const row of structure) {
+      if (!row.prerequisites) continue;
+      if (!row.member) return failure('PARSE');
+      const rule = prerequisite(row.member, row.prerequisites);
+      if (!rule) return failure('PARSE');
+      prerequisites.push(rule);
+    }
+    return {
+      moduleType: 'AICC', edition: 'AICC', manifestFile, identifier, title,
+      description: description || null, launchUrl, version: course.get('version') || null,
+      durationSeconds: 0, multipleLaunchableUnits: unitIds.length > 1, xapiEnabled: false,
+      errors: [], warnings: [], details: { unitIds, prerequisites },
+    };
+  }
+  return undefined;
+}

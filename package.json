@@ -1,0 +1,43 @@
+{
+  "name": "@elearnkit/elearning-parser",
+  "version": "0.1.0-dev.0",
+  "description": "Inspect SCORM, AICC, cmi5 and Tin Can course packages in browsers and Node.js",
+  "license": "Apache-2.0",
+  "repository": "github:elearnkit/elearning-parser-typescript",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc && esbuild src/index.ts --bundle --platform=browser --format=esm --target=es2022 --outfile=dist/browser.js",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "test:browser": "npm run build && node --test test/browser.e2e.mjs",
+    "example": "npm run build && node examples/server.mjs",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@zip.js/zip.js": "^2.27.0",
+    "saxes": "^6.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.0",
+    "typescript": "^7.0.2"
+  }
+}
