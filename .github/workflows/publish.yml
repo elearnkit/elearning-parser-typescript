@@ -1,0 +1,62 @@
+name: Publish parser
+on:
+  workflow_dispatch:
+    inputs:
+      registry:
+        description: Registry for this run (select the approved vX.Y.Z tag as the ref)
+        required: true
+        type: choice
+        options: [both, npm, jsr]
+permissions:
+  contents: read
+concurrency:
+  group: publish-parser
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Require a matching stable release from main
+        run: |
+          test "$GITHUB_REPOSITORY" = elearnkit/elearning-parser-typescript
+          test "$GITHUB_REF_TYPE" = tag
+          git merge-base --is-ancestor HEAD origin/main
+          node scripts/prepare-release.mjs --verify "$GITHUB_REF_NAME"
+  verify:
+    needs: validate
+    uses: ./.github/workflows/ci.yml
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.8
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - name: Publish npm package with provenance
+        if: inputs.registry == 'npm' || inputs.registry == 'both'
+        run: npm publish --access public --provenance --ignore-scripts
+      - name: Publish JSR package with provenance
+        if: inputs.registry == 'jsr' || inputs.registry == 'both'
+        run: deno publish --no-lock
