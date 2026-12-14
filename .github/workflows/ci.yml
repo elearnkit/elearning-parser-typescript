@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -24,22 +25,7 @@ jobs:
   parity:
     name: Shared parser cases
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: '24'
-      - run: npm ci
-      - uses: elearnkit/elearning-parser-spec@06bec6f09071e92c5ee0666af46beee660a51104 # v0.4.0-draft.1
-        with:
-          implementation: TypeScript
-  runtimes:
-    name: Portable adapters and package checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -56,5 +42,11 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run test:runtimes
-      - run: npm pack --dry-run
+      - run: npm run test:package
       - run: deno publish --dry-run --no-lock
+      - run: npx playwright install --with-deps --only-shell chromium
+      - uses: elearnkit/elearning-parser-spec@06bec6f09071e92c5ee0666af46beee660a51104 # v0.4.0-draft.1
+        with:
+          implementation: TypeScript
+        env:
+          PARSER_ALL_RUNTIMES: '1'

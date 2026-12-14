@@ -7,4 +7,17 @@ fi
 spec=$(cd "$1" && pwd)
 cd "$(dirname "$0")/.."
 npm run build
-exec python3 "$spec/runner/run.py" -- node scripts/adapter.mjs
+python3 "$spec/runner/run.py" -- node scripts/adapter.mjs
+# The central matrix only installs Node. Library CI also verifies every portable target.
+if [[ "${PARSER_ALL_RUNTIMES:-}" == 1 ]]; then
+  unset PARSER_REPORT
+  for target in deno bun browser workerd; do
+    case "$target" in
+      deno) command=(deno run --no-lock --allow-read) ;;
+      bun) command=(bun run) ;;
+      *) command=(node) ;;
+    esac
+    PARSER_NAME="TypeScript ($target)" python3 "$spec/runner/run.py" -- \
+      "${command[@]}" scripts/runtime-adapter.mjs "$target"
+  done
+fi
