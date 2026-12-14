@@ -1,4 +1,4 @@
-import { failure, type AiccPrerequisite, type ParseResult } from './types.js';
+import { failure, type AiccPrerequisite, type ParseResult } from './types.ts';
 
 function readCourse(text: string): Map<string, string> {
   const fields = new Map<string, string>();
