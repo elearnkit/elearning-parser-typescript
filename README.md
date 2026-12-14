@@ -7,6 +7,17 @@ to upload it. The parser never uploads a package or runs its course content.
 This is a development build. The npm and JSR package configurations both use
 `@elearnkit/elearning-parser`. Neither package has been published.
 
+## Installation and examples
+
+After publication, install with `npm install @elearnkit/elearning-parser` or
+`deno add jsr:@elearnkit/elearning-parser`. Both use the same public subpaths.
+For the current development build, run `npm ci && npm run build` from a checkout.
+On Node.js 24, inspect a folder or archive with the [CLI example](examples/inspect.ts).
+
+```sh
+node examples/inspect.ts ./course.zip
+```
+
 ## Choose an input
 
 The same core parses metadata and produces validation diagnostics for every
@@ -39,6 +50,52 @@ displays an upload button if the host supplies an asynchronous
 `window.uploadCourse(file)` function before loading the example script.
 The button stays disabled until parsing succeeds with no validation errors.
 A separate click invokes the host function with the original File.
+
+## Portable API
+
+For a decoded package, include UTF-8 text and the relative paths of marker
+files in a map. The core reads the map synchronously. ZIP and storage APIs
+return promises. All return the same `ParseResult` type.
+
+```ts
+import { parsePackage, type ParseResult } from '@elearnkit/elearning-parser/core';
+
+const result: ParseResult = parsePackage(new Map([
+  ['imsmanifest.xml', manifestText],
+  ['metadata/course.xml', metadataText],
+]));
+if ('error' in result) {
+  // DETECTION means no supported format was identified. PARSE means reading failed.
+  console.log(result.error, result.errors);
+} else if (result.moduleType === 'SCORM_12') {
+  console.log(result.details.masteryScores, result.details.prerequisites);
+}
+```
+
+Successful results include a title, identifier, launch URL, manifest path,
+edition and format-specific details. Use `moduleType` to narrow the result.
+
+| Module type | Selected details |
+| --- | --- |
+| `SCORM_12` | Mastery scores and prerequisites |
+| `SCORM_2004` | Completion thresholds and sequencing level |
+| `AICC` | Unit IDs and prerequisite expressions |
+| `CMI5` | Move-on rules, mastery scores and context templates |
+| `XAPI` | Activity IDs, localized names and activity type |
+
+In Deno, Bun or a Worker, pass a locally obtained buffer to `parseZip`. This
+Worker example accepts a ZIP request body and returns the parser result.
+
+```ts
+import { parseZip } from '@elearnkit/elearning-parser/zip';
+
+export default {
+  async fetch(request: Request): Promise<Response> {
+    const result = await parseZip(await request.arrayBuffer());
+    return Response.json(result, { status: 'error' in result ? 422 : 200 });
+  },
+};
+```
 
 ## Browser API
 
@@ -136,8 +193,9 @@ request locally.
 With Deno 2.9.8 and Bun 1.4.5 on the path, run `npm run test:runtimes` after
 building. This compares a SCORM course across the core, ZIP and remote adapters
 in Node.js, Deno, Bun and local Cloudflare workerd without `nodejs_compat`.
-Use `npm pack --dry-run` and `deno publish --dry-run --no-lock` in a clean
-checkout to check both distributions without publishing.
+Use `npm run test:package` to pack, install and type-check a standalone consumer
+and run the CLI example against a fixture. Use `deno publish --dry-run --no-lock`
+in a clean checkout to check the JSR payload. Neither publishes a package.
 
 To run the same shared cases as CI, use Python 3.11 or later and the
 [workflow's pinned specification](.github/workflows/ci.yml).
@@ -149,8 +207,17 @@ git -C ../elearning-parser-spec checkout --detach "$spec_sha"
 python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install -r ../elearning-parser-spec/requirements.txt
-./scripts/check-parser-spec.sh ../elearning-parser-spec
+PARSER_ALL_RUNTIMES=1 ./scripts/check-parser-spec.sh ../elearning-parser-spec
 ```
+
+The shared runner compares every directory and ZIP with its expected result
+in Node.js, Deno, Bun, Chromium and local workerd. Portable runtimes receive
+decoded directory entries. Chromium receives ZIPs through the preview file
+input with subsequent network requests blocked and checked. Omit
+`PARSER_ALL_RUNTIMES` for Node.js alone.
+
+See the [release guide](RELEASING.md) for versioning, changelog generation and
+the manually approved npm and JSR publishing workflow.
 
 ## License
 
