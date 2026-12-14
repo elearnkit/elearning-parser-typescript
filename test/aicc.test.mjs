@@ -7,7 +7,7 @@ function course(expression = '') {
     ['Demo.CRS', '\uFEFF[COURSE]\r\nCourse_ID=abc\r\nCourse_Title=2 + 2 = 4\r\nVersion=1.0\r\n[Other]\r\nCourse_Title=Unused'],
     ['demo.AU', 'system_id,file_name\nONE,"one.html?x=1,2"\nTWO,two.html\nTHREE,three.html'],
     ['demo.des', 'system_id,description\nTWO,Second\nONE,"First, ""start""\r\nhere"'],
-    ['DEMO.cst', 'block,member,prerequisites\nroot,THREE,' + expression],
+    ['DEMO.cst', 'block,member,prerequisites\nroot,ONE,\nroot,THREE,' + expression],
   ]);
 }
 
@@ -48,4 +48,15 @@ test('AICC distinguishes incomplete file sets from recognized but invalid course
   assert.deepEqual(parsePackage(files).errors, ['AICC_MISSING_TITLE']);
   files.delete('DEMO.cst');
   assert.equal(parsePackage(files).error, 'DETECTION');
+});
+
+test('the first ROOT member selects the launch and descriptor independently of AU order', () => {
+  const files = course();
+  files.set('DEMO.cst', 'block,member,prerequisites\nblock,ONE,\nRoOt,TWO,\nROOT,THREE,TWO');
+  const result = parsePackage(files);
+  assert.equal(result.launchUrl, 'two.html');
+  assert.equal(result.description, 'Second');
+  assert.deepEqual(result.details.unitIds, ['ONE', 'TWO', 'THREE']);
+  files.set('DEMO.cst', 'block,member,prerequisites\nblock,TWO,');
+  assert.equal(parsePackage(files).launchUrl, 'two.html');
 });

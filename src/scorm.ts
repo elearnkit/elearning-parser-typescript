@@ -1,5 +1,5 @@
 import {
-  failure, type CompletionThreshold, type ParseResult,
+  diagnostics, failure, type CompletionThreshold, type ParseResult,
   type Scorm2004Edition, type SequencingLevel,
 } from './types.ts';
 import { xml, type Element } from './xml.ts';
@@ -111,12 +111,12 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   if (defaultId && !requested) errors.push(prefix + '_INVALID_DEFAULT_ORG');
   const org = requested ?? orgs[0];
   const title = org?.value('title') || localized(general?.child('title'));
-  if (!title) return failure('PARSE', prefix + '_MISSING_TITLE');
+  if (!title) return failure('PARSE', [manifestFile, prefix + '_MISSING_TITLE']);
 
   const resources = root.child('resources')?.all('resource') ?? [];
   const byId = new Map(resources.map(res => [res.attr.identifier, res]));
   const launchUrl = org && firstLaunch(org, byId);
-  if (!launchUrl) return failure('PARSE', prefix + '_MISSING_LAUNCH_URL');
+  if (!launchUrl) return failure('PARSE', [manifestFile, prefix + '_MISSING_LAUNCH_URL']);
 
   // Diagnostics span the entire manifest. The launch and SCO item count use one organization.
   const seen = new Set<string>();
@@ -144,6 +144,10 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
 
   const scores = new Map<string, number>();
   const prerequisites = new Map<string, string>();
+  const timeLimitActions = new Map<string, string>();
+  const primaryObjectives = new Map<string, string>();
+  const rollupActions = new Map<string, string[]>();
+  const hiddenNavigation = new Map<string, string[]>();
   const thresholds = new Map<string, CompletionThreshold>();
   const scoCount = resources.filter(isSco).length;
   let scoItems = 0;
@@ -155,6 +159,20 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
     if (score && Number.isFinite(Number(score))) scores.set(identifier, Number(score));
     const rule = item.value('prerequisites');
     if (rule) prerequisites.set(identifier, rule);
+    if (legacy) {
+      const action = item.value('timelimitaction') || item.value('timeLimitAction');
+      if (action) timeLimitActions.set(identifier, action);
+      continue;
+    }
+    const seq = item.child('sequencing');
+    const primary = seq?.child('objectives')?.child('primaryObjective')?.attr.objectiveID;
+    if (primary) primaryObjectives.set(identifier, primary);
+    const actions = seq?.child('rollupRules')?.all('rollupRule')
+      .map(rule => rule.child('rollupAction')?.attr.action).filter((a): a is string => !!a);
+    if (actions?.length) rollupActions.set(identifier, actions);
+    const hidden = item.child('presentation')?.child('navigationInterface')?.all('hideLMSUI')
+      .map(node => node.text.trim()).filter(Boolean);
+    if (hidden?.length) hiddenNavigation.set(identifier, hidden);
     const completion = item.child('completionThreshold');
     if (completion) thresholds.set(identifier, threshold(completion));
   }
@@ -165,11 +183,12 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
     durationSeconds: seconds(lom?.child('technical')?.child('duration')?.value('duration')),
     xapiEnabled: files.has('xAPI.js') || files.has('sendStatement.js'),
     multipleLaunchableUnits: (legacy ? scoCount : scoItems) > 1,
-    errors: errors.sort(), warnings: warnings.sort(),
+    ...diagnostics(manifestFile, errors, warnings),
   };
   if (legacy) return {
     ...common, moduleType: 'SCORM_12', edition: 'SCORM_12',
     details: {
+      ...(timeLimitActions.size && { timeLimitActions: Object.fromEntries(timeLimitActions) }),
       masteryScores: Object.fromEntries(scores),
       prerequisites: Object.fromEntries(prerequisites),
     },
@@ -177,6 +196,9 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   return {
     ...common, moduleType: 'SCORM_2004', edition: edition2004(schema),
     details: {
+      ...(primaryObjectives.size && { primaryObjectives: Object.fromEntries(primaryObjectives) }),
+      ...(rollupActions.size && { rollupActions: Object.fromEntries(rollupActions) }),
+      ...(hiddenNavigation.size && { hiddenNavigation: Object.fromEntries(hiddenNavigation) }),
       completionThresholds: Object.fromEntries(thresholds),
       sequencingLevel: sequencing(root, scoCount),
     },
