@@ -1,18 +1,20 @@
 // The spec runner supplies paths. Only this test harness needs filesystem access.
 // Pass the actual ZIP or the decoded fixture entries into the selected runtime.
 import { createInterface } from 'node:readline';
-import { project } from './project.mjs';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { readdir, readFile, stat } from 'node:fs/promises';
+import { readEntries } from '../dist/entries.js';
+import { project } from './project.mjs';
 
-async function directory(root) {
-  const files = [];
+async function* directoryEntries(root) {
   for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue;
     const path = join(entry.parentPath, entry.name);
-    files.push([relative(root, path).split(sep).join('/'), await readFile(path, 'utf8')]);
+    yield {
+      name: relative(root, path).split(sep).join('/'),
+      read: () => readFile(path, 'utf8'),
+    };
   }
-  return files;
 }
 
 async function start(target) {
@@ -48,7 +50,7 @@ try {
   for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
     const { path, protocol } = JSON.parse(line);
     if (![2, 3].includes(protocol) || !isAbsolute(path)) throw new Error('Invalid spec request');
-    const entries = (await stat(path)).isDirectory() ? await directory(path) : null;
+    const entries = (await stat(path)).isDirectory() ? [...await readEntries(directoryEntries(path))] : null;
     const result = await adapter.parse(path, entries);
     console.log(JSON.stringify(project(result, protocol)));
   }

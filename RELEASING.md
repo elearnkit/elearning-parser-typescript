@@ -35,8 +35,9 @@ commits since the current stable tag, or all history for the initial release.
 
 Edit the notes for users, including compatibility or migration guidance.
 Review the package name, supported specification and README installation
-instructions. Run the [verification commands](README.md#development-and-verification),
-commit the four generated files and any documentation edits, and open a PR.
+instructions. Commit the four generated files and any documentation edits.
+Run the [verification commands](README.md#development-and-verification)
+from the clean checkout, then open a PR.
 Wait for all checks and review before merging.
 
 ## Publish an approved release
