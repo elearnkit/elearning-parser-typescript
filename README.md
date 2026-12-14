@@ -1,10 +1,28 @@
 # eLearning Parser for TypeScript
 
-Inspect SCORM 1.2, SCORM 2004, AICC, cmi5 and Tin Can packages in a browser or
-Node.js. Read a local course ZIP, preview its launch metadata and decide whether
+Inspect SCORM 1.2, SCORM 2004, AICC, cmi5 and Tin Can packages in browsers,
+Node.js, Deno, Bun and Cloudflare Workers. Read a local course ZIP, preview its launch metadata and decide whether
 to upload it. The parser never uploads a package or runs its course content.
 
-This is a development build. The package has not been published to npm.
+This is a development build. The npm and JSR package configurations both use
+`@elearnkit/elearning-parser`. Neither package has been published.
+
+## Choose an input
+
+The same core parses metadata and produces validation diagnostics for every
+input. Import a subpath to control which dependencies enter your application.
+
+| Subpath | Function | Input |
+| --- | --- | --- |
+| `/core` | `parsePackage` | Map of package-relative paths to decoded text, with no archive or I/O dependency |
+| `/zip` | `parseZip` | Local File, Blob, Uint8Array or ArrayBuffer |
+| `/remote` | `parseRemote` | Caller-provided listing and read functions for an unpacked course |
+| `/remote` | `parseRemoteZip` | A ZIP response obtained by the caller |
+| `/node` | `parsePath` | Node.js directory or ZIP path |
+
+The root exports the portable functions. Only the Node.js adapter imports
+filesystem APIs. In a browser, pass the selected File directly to `parseZip`.
+No storage configuration or network connection is needed after the page loads.
 
 ## Try the browser preview
 
@@ -71,6 +89,27 @@ Usable metadata can still have validation errors. Check the errors array before
 allowing an upload. Browser inspection is a convenience for users. Perform
 independent validation on the server before accepting content.
 
+## Remote storage
+
+Your application controls credentials, network access and retries. For a hosted
+ZIP, pass a successful response to `parseRemoteZip`. It buffers the response as
+a Blob. For unpacked courses, list paths relative to one course root using
+forward slashes. The adapter reads XML and AICC files and skips media bodies.
+
+```ts
+import { parseRemote, parseRemoteZip } from '@elearnkit/elearning-parser/remote';
+
+const archived = await parseRemoteZip(await fetch(courseUrl));
+const unpacked = await parseRemote({
+  list: () => storage.listCoursePaths(courseId),
+  read: path => storage.readCourseFile(courseId, path),
+});
+```
+
+Here `storage` is your application's client. Listings can be synchronous or
+asynchronous iterables. Reads can return text, bytes, an ArrayBuffer or a Blob.
+Listing and read failures reject the promise, as do unsuccessful HTTP responses.
+
 ## Scope
 
 The implementation targets the [shared parser specification](https://github.com/elearnkit/elearning-parser-spec)
@@ -93,6 +132,12 @@ The Chromium test selects valid and invalid files through the actual input,
 checks that selecting them triggers no network requests and verifies that the
 first upload happens only after a separate click. The test intercepts that
 request locally.
+
+With Deno 2.9.8 and Bun 1.4.5 on the path, run `npm run test:runtimes` after
+building. This compares a SCORM course across the core, ZIP and remote adapters
+in Node.js, Deno, Bun and local Cloudflare workerd without `nodejs_compat`.
+Use `npm pack --dry-run` and `deno publish --dry-run --no-lock` in a clean
+checkout to check both distributions without publishing.
 
 To run the same shared cases as CI, use Python 3.11 or later and the
 [workflow's pinned specification](.github/workflows/ci.yml).

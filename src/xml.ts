@@ -4,7 +4,13 @@ import { SaxesParser } from 'saxes';
 export class Element {
   text = '';
   children: Element[] = [];
-  constructor(readonly name: string, readonly attr: Record<string, string>) {}
+  readonly name: string;
+  readonly attr: Record<string, string>;
+
+  constructor(name: string, attr: Record<string, string>) {
+    this.name = name;
+    this.attr = attr;
+  }
 
   child(name: string): Element | undefined {
     return this.children.find(node => node.name === name);

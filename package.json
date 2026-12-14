@@ -1,7 +1,7 @@
 {
   "name": "@elearnkit/elearning-parser",
   "version": "0.1.0-dev.0",
-  "description": "Inspect SCORM, AICC, cmi5 and Tin Can course packages in browsers and Node.js",
+  "description": "Parse SCORM, AICC, cmi5 and Tin Can packages in browsers, Node.js, Deno, Bun and Cloudflare Workers",
   "license": "Apache-2.0",
   "repository": "github:elearnkit/elearning-parser-typescript",
   "type": "module",
@@ -9,6 +9,18 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./core": {
+      "types": "./dist/core.d.ts",
+      "import": "./dist/core.js"
+    },
+    "./zip": {
+      "types": "./dist/zip.d.ts",
+      "import": "./dist/zip.js"
+    },
+    "./remote": {
+      "types": "./dist/remote.d.ts",
+      "import": "./dist/remote.js"
     },
     "./node": {
       "types": "./dist/node.d.ts",
@@ -28,7 +40,8 @@
     "test": "npm run build && node --test test/*.test.mjs",
     "test:browser": "npm run build && node --test test/browser.e2e.mjs",
     "example": "npm run build && node examples/server.mjs",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "test:runtimes": "node test/runtimes/check.mjs && deno run --no-lock test/runtimes/check.mjs && bun run test/runtimes/check.mjs && node test/runtimes/workerd.mjs"
   },
   "dependencies": {
     "@zip.js/zip.js": "^2.27.0",
@@ -37,6 +50,7 @@
   "devDependencies": {
     "@types/node": "^24.19.5",
     "esbuild": "^0.28.2",
+    "miniflare": "5.20261208.1",
     "playwright": "^1.66.0",
     "typescript": "^7.0.2"
   }
