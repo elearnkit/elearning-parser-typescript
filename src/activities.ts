@@ -1,5 +1,5 @@
-import { failure, type ContextTemplate, type ParseResult } from './types.js';
-import { xml, type Element } from './xml.js';
+import { failure, type ContextTemplate, type ParseResult } from './types.ts';
+import { xml, type Element } from './xml.ts';
 
 function template(node: Element): ContextTemplate | null {
   const context = node.child('contextTemplate');

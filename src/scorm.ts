@@ -1,8 +1,8 @@
 import {
   failure, type CompletionThreshold, type ParseResult,
   type Scorm2004Edition, type SequencingLevel,
-} from './types.js';
-import { xml, type Element } from './xml.js';
+} from './types.ts';
+import { xml, type Element } from './xml.ts';
 
 function seconds(value = ''): number {
   const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/.exec(value);

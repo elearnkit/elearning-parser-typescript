@@ -1,0 +1,19 @@
+{
+  "name": "@elearnkit/elearning-parser",
+  "version": "0.1.0-dev.0",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./src/index.ts",
+    "./core": "./src/core.ts",
+    "./zip": "./src/zip.ts",
+    "./remote": "./src/remote.ts",
+    "./node": "./src/node.ts"
+  },
+  "publish": {
+    "include": [
+      "src",
+      "README.md",
+      "LICENSE"
+    ]
+  }
+}
