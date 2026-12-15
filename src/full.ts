@@ -50,6 +50,7 @@ function activities(reader: ManifestReader, root: Element, summary: ModuleMetada
   if (summary.moduleType !== 'CMI5') throw new TypeError('Expected cmi5');
   const manifest = reader.read(root, 'cmi5');
   const blocks = walk(manifest.blocks, 'nestedBlocks');
+  // The serialized course lists direct AUs first, followed by block AUs.
   const units: Fields[] = [manifest, ...blocks].flatMap((group) => group.assignableUnits ?? []);
   const values = (key: string, convert = (value: any) => value) =>
     Object.fromEntries(units.filter((u) => u[key] != null).map((u) => [u.id, convert(u[key])]));
@@ -71,7 +72,7 @@ function activities(reader: ManifestReader, root: Element, summary: ModuleMetada
     blockIds: blocks.map((b) => b.id),
     objectiveIds: [],
     activityTypes: values('activityType'),
-    courseContextTemplate: details.courseContextTemplate,
+    courseContextTemplate: manifest.course.contextTemplate,
     assignableUnitContextTemplates: values('contextTemplate'),
     entitlementKeys: values('entitlementKey'),
     launchMethods: values('launchMethod', enumName),
@@ -84,11 +85,12 @@ function activities(reader: ManifestReader, root: Element, summary: ModuleMetada
 }
 
 // Java exposes the iteration order of its string HashSet in the SCO array.
-function scoIds(values: string[]): string[] {
+function scoIds(values: (string | null)[]): (string | null)[] {
   const unique = [...new Set(values)];
   let capacity = 16;
   while (unique.length * 4 > capacity * 3) capacity *= 2;
-  function bucket(value: string) {
+  function bucket(value: string | null) {
+    if (value === null) return 0;
     let hash = 0;
     for (let i = 0; i < value.length; i++) hash = (Math.imul(hash, 31) + value.charCodeAt(i)) | 0;
     return (hash ^ (hash >>> 16)) & (capacity - 1);
@@ -125,6 +127,7 @@ function sequencing(manifest: Fields, items: Fields[], level: string): Fields {
       indicators.add('ACTIVITY_SEQUENCING');
       sequences.push(org.sequencing);
     }
+    // Only direct organization items contribute global mappings in Java.
     for (const item of org.items ?? []) {
       for (const key of ['objectives', 'adlObjectives']) {
         const group = item.sequencing?.[key];
@@ -144,24 +147,26 @@ function sequencing(manifest: Fields, items: Fields[], level: string): Fields {
     if (!item.visible) indicators.add('ITEM_IS_VISIBLE_FALSE');
     if (item.completionThreshold) {
       indicators.add('COMPLETION_THRESHOLD');
-      completionThresholds[key] = Object.fromEntries(
-        Object.entries(item.completionThreshold).map(([k, v]) => [
-          k,
-          typeof v === 'boolean' ? v : new Decimal(String(v)),
-        ]),
-      );
+      if (key)
+        completionThresholds[key] = Object.fromEntries(
+          Object.entries(item.completionThreshold).map(([k, v]) => [
+            k,
+            typeof v === 'boolean' ? v : new Decimal(String(v)),
+          ]),
+        );
     }
     const hidden = item.presentation?.navigationInterface?.hideLMSUI;
     if (hidden?.length) {
       indicators.add('PRESENTATION_CONTROLS');
-      hideLmsUi[key] = hidden.map(enumName);
+      if (key) hideLmsUi[key] = hidden.map(enumName);
     }
     const seq = item.sequencing;
     if (seq) {
       indicators.add('ACTIVITY_SEQUENCING');
       sequences.push(seq);
-      if (seq.controlMode) controlModes[key] = seq.controlMode;
+      if (key && seq.controlMode) controlModes[key] = seq.controlMode;
     }
+    if (!key) continue;
     const delivery =
       seq?.deliveryControls ?? definitions.get(seq?.idRef)?.deliveryControls ?? defaults;
     activityDeliveryControls[key] = delivery;
@@ -199,11 +204,13 @@ function sequencing(manifest: Fields, items: Fields[], level: string): Fields {
     completionThresholds,
     hideLmsUi,
     dataFromLms: Object.fromEntries(
-      items.filter((i) => i.dataFromLMS != null).map((i) => [i.identifier, i.dataFromLMS]),
+      items
+        .filter((i) => i.identifier && i.dataFromLMS != null)
+        .map((i) => [i.identifier, i.dataFromLMS]),
     ),
     timeLimitActions: Object.fromEntries(
       items
-        .filter((i) => i.timeLimitAction)
+        .filter((i) => i.identifier && i.timeLimitAction)
         .map((i) => [i.identifier, enumName(i.timeLimitAction)]),
     ),
     hasSequencing: level === 'FULL',
@@ -227,15 +234,19 @@ function scorm(reader: ManifestReader, root: Element, summary: ModuleMetadata): 
     return {
       manifest,
       masteryScores: Object.fromEntries(
-        items.filter((i) => i.masteryScore != null).map((i) => [i.identifier, i.masteryScore]),
+        items
+          .filter((i) => i.identifier && i.masteryScore != null)
+          .map((i) => [i.identifier, i.masteryScore]),
       ),
       prerequisites: Object.fromEntries(
         items
-          .filter((i) => i.prerequisites?.value)
+          .filter((i) => i.identifier && i.prerequisites?.value)
           .map((i) => [i.identifier, i.prerequisites.value]),
       ),
       customData: Object.fromEntries(
-        items.filter((i) => i.dataFromLMS != null).map((i) => [i.identifier, i.dataFromLMS]),
+        items
+          .filter((i) => i.identifier && i.dataFromLMS != null)
+          .map((i) => [i.identifier, i.dataFromLMS]),
       ),
     };
   }

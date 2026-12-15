@@ -27,7 +27,7 @@ function expression(member: string, raw: string) {
     ['&', 'AND'],
     ['!', 'NOT'],
   ]);
-  const tokens = (raw.match(/\*?[^\s()!&|]+|[()!&|]/g) ?? []).map((token) => {
+  const tokens = (raw.match(/\*?[^\s()!&|*]+|[()!&|]/g) ?? []).map((token) => {
     const optional = token.startsWith('*');
     let value = token.replace(/^\*+/, '');
     value = operators.get(value) ?? value;
@@ -71,12 +71,7 @@ export function aicc(files: ReadonlyMap<string, string>, summary: ModuleMetadata
   const lower = new Map([...files].map(([k, v]) => [k.toLowerCase(), v]));
   const source = files.get(summary.manifestFile)!;
   const { fields, description } = readCourse(source);
-  const behavior = Object.fromEntries(
-    [...source.matchAll(/^([^=\r\n]+)=(.*)$/gm)].map((m) => [
-      m[1].trim().toLowerCase(),
-      m[2].trim(),
-    ]),
-  );
+  const behavior = Object.fromEntries(readCourse(source, '[course_behavior]').fields);
   const course = {
     Course: project(
       Object.fromEntries(fields),
@@ -137,7 +132,8 @@ export function aicc(files: ReadonlyMap<string, string>, summary: ModuleMetadata
   const attrs = new Map<string, Record<string, string>>();
   const children: Record<string, string[]> = Object.create(null);
   const rules = new Map<string, string>();
-  const courseStructures = table('.cst', 'block').map((row) => {
+  const original = readTable(lower.get(base + '.cst')!, true, true) ?? [];
+  const courseStructures = table('.cst', 'block').map((row, index) => {
     const { member, block } = row;
     if (member && row.attributes) {
       const attr = pairs(row.attributes);
@@ -151,7 +147,13 @@ export function aicc(files: ReadonlyMap<string, string>, summary: ModuleMetadata
       member: member ?? null,
       prerequisites: row.prerequisites || null,
       attributesRaw: row.attributes || null,
-      additionalColumns: {},
+      additionalColumns: Object.fromEntries(
+        Object.entries(original[index] ?? {}).filter(
+          ([key, value]) =>
+            value &&
+            !['block', 'member', 'prerequisites', 'attributes'].includes(key.toLowerCase()),
+        ),
+      ),
     };
   });
   const parsedPrerequisites: Fields[] = [];
@@ -182,7 +184,6 @@ export function aicc(files: ReadonlyMap<string, string>, summary: ModuleMetadata
     const raw = rules.get(id) ?? null;
     const model = raw ? expression(id, raw) : null;
     if (!unit.Mastery_Score && behavior.mastery_score) unit.Mastery_Score = behavior.mastery_score;
-    const n = decimal(unit.Mastery_Score);
     if (model)
       parsedPrerequisites.push({
         assignableUnitId: id,
@@ -200,10 +201,7 @@ export function aicc(files: ReadonlyMap<string, string>, summary: ModuleMetadata
       Descriptor: id ? (byId.get(id) ?? null) : null,
       Prerequisites: raw,
       completionCriteria: criteria,
-      masteryScoreNormalized:
-        n === undefined
-          ? score(behavior.mastery_score)
-          : floating(n / (decimal(unit.Max_Score) || 100)),
+      masteryScoreNormalized: score(unit.Mastery_Score),
       maxTimeAllowedNormalized: unit.Max_Time_Allowed ? duration(unit.Max_Time_Allowed) : null,
       timeLimitActionNormalized: unit.Time_Limit_Action ? unit.Time_Limit_Action.split(',') : [],
       prerequisiteModel: model,
@@ -214,8 +212,10 @@ export function aicc(files: ReadonlyMap<string, string>, summary: ModuleMetadata
     };
   });
   let launchUrl = summary.launchUrl;
-  if (units[0]?.web_launch)
-    launchUrl += (launchUrl.includes('?') ? '&' : '?') + units[0].web_launch;
+  const root =
+    courseStructures.find((row) => row.block?.toUpperCase() === 'ROOT') ?? courseStructures[0];
+  const parameters = units.find((u) => u.System_ID === root?.member)?.web_launch;
+  if (parameters) launchUrl += (launchUrl.includes('?') ? '&' : '?') + parameters;
   const manifest = {
     course,
     assignableUnits: units,

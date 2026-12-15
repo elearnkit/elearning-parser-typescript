@@ -18,7 +18,7 @@ export const models: Record<string, Record<string, [string, string, string | boo
     "metadata": ["metadata", "metadata", null],
     "items": ["item", "*item12", null],
     "parameters": ["parameters", "text", null],
-    "masteryScore": ["masteryScore", "float", null],
+    "masteryScore": ["masteryscore", "float", null],
     "prerequisites": ["prerequisites", "prerequisite", null],
     "timeLimitAction": ["timeLimitAction", "text", null],
     "dataFromLMS": ["dataFromLMS", "text", null],
@@ -46,7 +46,7 @@ export const models: Record<string, Record<string, [string, string, string | boo
   "org2004": {
     "identifier": ["identifier", "text", null],
     "title": ["title", "text", null],
-    "metadata": ["metadata", "metadata", null],
+    "metadata": ["metadata", "componentMetadata", null],
     "items": ["item", "*item2004", null],
     "structure": ["structure", "text", "hierarchical"],
     "sequencing": ["sequencing", "sequencing", null],
@@ -57,10 +57,10 @@ export const models: Record<string, Record<string, [string, string, string | boo
     "identifier": ["identifier", "text", null],
     "identifierref": ["identifierref", "text", null],
     "title": ["title", "text", null],
-    "metadata": ["metadata", "metadata", null],
+    "metadata": ["metadata", "componentMetadata", null],
     "items": ["item", "*item2004", null],
     "parameters": ["parameters", "text", null],
-    "masteryScore": ["masteryScore", "float", null],
+    "masteryScore": ["masteryscore", "float", null],
     "prerequisites": ["prerequisites", "prerequisite", null],
     "timeLimitAction": ["timeLimitAction", "text", null],
     "dataFromLMS": ["dataFromLMS", "text", null],
@@ -77,8 +77,8 @@ export const models: Record<string, Record<string, [string, string, string | boo
   },
   "resource2004": {
     "identifier": ["identifier", "text", null],
-    "metadata": ["metadata", "metadata", null],
-    "type": ["type", "text", null],
+    "metadata": ["metadata", "componentMetadata", null],
+    "type": ["type", "text", "webcontent"],
     "base": ["base", "text", null],
     "href": ["href", "text", null],
     "files": ["file", "*file", null],
@@ -88,7 +88,7 @@ export const models: Record<string, Record<string, [string, string, string | boo
   "file": {
     "exists": ["-", "bool", false],
     "href": ["href", "text", null],
-    "metadata": ["metadata", "metadata", null],
+    "metadata": ["metadata", "componentMetadata", null],
   },
   "dependency": {
     "identifierref": ["identifierref", "text", null],
@@ -252,7 +252,7 @@ export const models: Record<string, Record<string, [string, string, string | boo
   },
   "metadata": {
     "schema": ["schema", "text", null],
-    "schemaVersion": ["schemaVersion", "text", null],
+    "schemaVersion": ["schemaversion", "text", null],
     "location": ["location", "text", null],
     "lom": ["lom", "lom", null],
   },
@@ -505,5 +505,9 @@ export const models: Record<string, Record<string, [string, string, string | boo
     "objectives": ["objectives", "text", null],
     "assignableUnits": ["au", "*au", null],
     "blocks": ["block", "*block", null],
+  },
+  "componentMetadata": {
+    "location": ["location", "text", null],
+    "lom": ["lom", "lom", null],
   },
 };

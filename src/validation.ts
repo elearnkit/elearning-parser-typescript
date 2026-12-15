@@ -44,7 +44,9 @@ export function fatal(result: ParseFailure, base: string) {
       (title ? '<title> element' : '<launchUrl> in <resource> element');
   } else if (code.startsWith('AICC_')) {
     message =
-      'AICC module has empty or missing title in course file (expected in [Course_Data] section)';
+      'AICC module has empty or missing ' +
+      (title ? 'title' : 'launch URL') +
+      ' in course file (expected in [Course_Data] section)';
   } else {
     message =
       (code.startsWith('CMI5_') ? 'cmi5' : 'TinCan') +
@@ -93,7 +95,7 @@ export function scormIssues(root: Element, legacy: boolean): ReturnType<typeof i
   }
   for (const r of resources) {
     const key = id(r.attr.identifier);
-    if (!references.has(key))
+    if (key && !references.has(key))
       issues.push(
         issue(
           'ORPHANED_RESOURCE',
@@ -131,7 +133,7 @@ export function scormIssues(root: Element, legacy: boolean): ReturnType<typeof i
     }
   }
   for (const r of resources) {
-    if ((r.attr.scormtype ?? r.attr.scormType) === 'sco' && !r.attr.href) {
+    if ((r.attr.scormtype ?? r.attr.scormType) === 'sco' && !r.attr.href?.trim()) {
       issues.push(
         issue(
           prefix + 'MISSING_LAUNCH_URL',
@@ -140,6 +142,20 @@ export function scormIssues(root: Element, legacy: boolean): ReturnType<typeof i
           "Add an href attribute pointing to the SCO's launch file",
         ),
       );
+    }
+  }
+  if (legacy) {
+    for (const org of orgs) {
+      if (![...org.descendants('item')].some((item) => item.attr.identifierref?.trim())) {
+        issues.push(
+          issue(
+            'SCORM12_NO_LAUNCHABLE_RESOURCE',
+            path(org),
+            "Organization '" + org.attr.identifier + "' has no launchable resources",
+            'Add at least one item with an identifierref attribute to reference a launchable resource',
+          ),
+        );
+      }
     }
   }
   return issues;

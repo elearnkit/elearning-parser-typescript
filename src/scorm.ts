@@ -125,7 +125,8 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   // Use it only for detection. Course-level LOM still comes from the manifest.
   const nested = root?.child('organizations')?.all('organization')
     .map(org => org.child('metadata'))
-    .find(meta => meta?.value('schema').toUpperCase() === 'ADL SCORM');
+    .find(meta => meta?.value('schema').toUpperCase() === 'ADL SCORM' &&
+      /^(1\.2|2004|(?:CAM\s+)?1\.3)\b/i.test(meta.value('schemaversion')));
   const schema = metadata?.value('schemaversion') || nested?.value('schemaversion') || '';
   const legacy = /^1\.2\b/.test(schema);
   // The v1p2 namespace identifies second edition. v1p3 alone cannot distinguish third and fourth.
@@ -160,6 +161,10 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   if (!title) return failure('PARSE', [manifestFile, prefix + '_MISSING_TITLE']);
 
   const resources = root.child('resources')?.all('resource') ?? [];
+  for (const resource of resources) {
+    const kind = resource.attr.scormtype ?? resource.attr.scormType;
+    if (kind && kind !== 'asset' && kind !== 'sco') return failure('PARSE');
+  }
   const byId = new Map(resources.map(res => [res.attr.identifier?.trim(), res]));
   const launchUrl = org && firstLaunch(org, byId);
   if (!launchUrl) return failure('PARSE', [manifestFile, prefix + '_MISSING_LAUNCH_URL']);
@@ -206,6 +211,10 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
     const identifier = item.attr.identifier?.trim();
     if (!identifier) continue;
     if (legacy) {
+      const limit = item.value('maxtimeallowed');
+      if (seconds(limit) >= 2 ** 63 || (limit.includes(':') && limit.split(':').some(v => decimal(v) === undefined))) {
+        return failure('PARSE');
+      }
       const score = decimal(item.value('masteryscore'));
       if (score !== undefined && score >= 0 && score <= 100) scores.set(identifier, score);
       const rule = item.value('prerequisites');

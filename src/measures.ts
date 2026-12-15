@@ -1,34 +1,40 @@
 import { decimal, type Element } from './xml.ts';
 
 // Keep authored precision through conversion. Binary rounding changes ties such as 0.12345.
-function plain(raw: string): string {
+function parts(raw: string): { digits: string; scale: number } {
   const [mantissa, exp] = raw.trim().replace(/^[+-]/, '').toLowerCase().split('e');
   const [whole, fraction = ''] = mantissa.split('.');
-  const digits = whole + fraction;
-  const point = whole.length + Number(exp ?? 0);
-  if (point < -6 || point > digits.length + 1) return String(Math.abs(Number(raw)));
-  const left = point <= 0 ? '0' : digits.slice(0, point).padEnd(point, '0');
-  const right = '0'.repeat(Math.max(0, -point)) + digits.slice(Math.max(0, point));
-  return left.replace(/^0+(?=\d)/, '') + (right ? '.' + right : '');
+  const digits = (whole + fraction).replace(/^0+/, '') || '0';
+  return { digits, scale: fraction.length - Number(exp ?? 0) };
 }
 
 export function measure(raw: string): string {
-  const value = decimal(raw) ?? 1;
-  if (Math.abs(value) < 0.00005) return '0.0000';
-  if (Math.abs(value) > 1 || decimal(raw) === undefined) return value.toFixed(4);
-  const [whole, fraction = ''] = plain(raw).split('.');
-  const scaled = Number(whole + fraction.padEnd(4, '0').slice(0, 4)) + Number(fraction[4] >= '5');
-  return (value < 0 ? '-' : '') + (scaled / 10000).toFixed(4);
+  if (decimal(raw) === undefined) return '1.0000';
+  const { digits, scale } = parts(raw);
+  const split = digits.length - scale + 4;
+  if (split < 0 || digits === '0') return '0.0000';
+  if (split > 5) return Number(raw).toFixed(4);
+  const scaled = Number(digits.slice(0, split).padEnd(split, '0')) + Number(digits[split] >= '5');
+  return (scaled && raw.trim().startsWith('-') ? '-' : '') + (scaled / 10000).toFixed(4);
 }
 
+// BigDecimal uses scientific notation below exponent -6 or for a negative scale.
 export function weight(raw = '1'): string {
-  const value = plain(raw);
-  if (!value.includes('e')) return value;
-  return value.replace(/e/, 'E');
+  const { digits, scale } = parts(raw);
+  const exponent = digits.length - scale - 1;
+  if (scale < 0 || exponent < -6) {
+    const significand = digits.length === 1 ? digits : digits[0] + '.' + digits.slice(1);
+    return significand + 'E' + (exponent >= 0 ? '+' : '') + exponent;
+  }
+  if (!scale) return digits;
+  const padded = digits.padStart(scale + 1, '0');
+  return padded.slice(0, -scale) + '.' + padded.slice(-scale);
 }
 
 export function validThreshold(node: Element): boolean {
   const weight = decimal(node.attr.progressWeight ?? '1');
   const min = decimal(node.attr.minProgressMeasure ?? (node.text.trim() || '1'));
-  return weight !== undefined && weight >= 0 && weight <= 1 && min !== undefined && Math.abs(min) <= 1;
+  return (
+    weight !== undefined && weight >= 0 && weight <= 1 && min !== undefined && Math.abs(min) <= 1
+  );
 }

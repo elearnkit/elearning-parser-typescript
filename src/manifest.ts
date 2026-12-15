@@ -6,10 +6,12 @@ import { Decimal, floating } from './wire.ts';
 // Field names and their nested types are supplied by the XML bindings.
 export type Fields = Record<string, any>;
 
-export function duration(raw: string): Decimal {
+export function duration(raw: string): Decimal | null {
   let seconds = 0;
   if (raw.includes(':') && !raw.startsWith('P')) {
-    seconds = raw.split(':').reduce((n, part) => n * 60 + Number(part), 0);
+    const parts = raw.split(':');
+    if (parts.length > 3 || parts.some((v) => decimal(v) === undefined)) return null;
+    seconds = parts.reduce((n, part) => n * 60 + Number(part), 0);
   } else {
     if (/^P[^T]*[YM]/.test(raw)) raw = 'PT' + (raw.split('T')[1] ?? '');
     const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/.exec(raw);
@@ -20,13 +22,18 @@ export function duration(raw: string): Decimal {
         Number(m[3] ?? 0) * 60 +
         Number(m[4] ?? 0);
   }
-  return new Decimal(seconds && Number.isFinite(seconds) ? seconds.toFixed(9) : '0.0');
+  if (!Number.isFinite(seconds) || Math.abs(seconds) >= 2 ** 63) return null;
+  return new Decimal(seconds ? seconds.toFixed(9) : '0.0');
 }
 
 function context(node: Element): Fields {
-  return Object.fromEntries(
-    node.children.map((child) => [child.name, child.children.length ? context(child) : child.text]),
-  );
+  const groups = new Map<string, unknown[]>();
+  for (const child of node.children) {
+    const name = child.name.slice(child.name.lastIndexOf('}') + 1);
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name)!.push(child.children.length ? context(child) : child.text);
+  }
+  return Object.fromEntries([...groups].map(([k, v]) => [k, v.length === 1 ? v[0] : v]));
 }
 
 function lines(value: string): string {
@@ -117,11 +124,15 @@ export class ManifestReader {
         if (n !== undefined) value = field === 'float' ? floating(n) : n;
         else if (field === 'float' && typeof fallback === 'number') value = floating(fallback);
       } else if (field === 'duration') {
-        if (raw !== undefined || kind === 'time') value = duration(raw ?? '');
+        if (raw !== undefined || kind === 'time') value = duration(raw ?? '') ?? new Decimal('0.0');
       } else if (child) value = this.read(child, field);
       if (typeof value === 'string') {
-        if (key === 'measureThreshold') value = measure(value);
-        if (key === 'minimumPercent') value = String(Number(value));
+        if (key === 'measureThreshold') {
+          const n = decimal(value);
+          value = n !== undefined && Math.abs(n) <= 1 ? measure(value) : null;
+        }
+        if (key === 'minimumPercent')
+          value = decimal(value) === undefined ? null : String(Number(value));
         if (key === 'targetObjectiveID') {
           try {
             value = decodeURIComponent(value);
@@ -138,13 +149,13 @@ export class ManifestReader {
       }
       result[key] = value;
     }
-    if (kind === 'metadata' && result.location && /\.xml$/i.test(result.location)) {
+    if (
+      (kind === 'metadata' || kind === 'componentMetadata') &&
+      result.location &&
+      /\.xml$/i.test(result.location)
+    ) {
       const source = this.files.get(result.location);
       if (source !== undefined) result.lom = this.read(externalXml(source), 'lom');
-    }
-    if (['resource2004', 'item2004', 'org2004', 'file'].includes(kind) && result.metadata) {
-      delete result.metadata.schema;
-      delete result.metadata.schemaVersion;
     }
     if (kind === 'meta') for (const entry of result.contribute ?? []) delete entry.centities;
     if (kind === 'localized' && node.name === 'langstring' && result.value)

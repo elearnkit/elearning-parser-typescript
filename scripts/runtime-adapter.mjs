@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline';
 import { isAbsolute } from 'node:path';
 import { readFile, stat } from 'node:fs/promises';
 import { directoryFiles } from './runtime-directory.mjs';
-import { project } from './project.mjs';
+import { summaryJson } from './project.mjs';
 
 async function start(target) {
   if (target === 'browser') {
@@ -44,7 +44,7 @@ try {
     const entries = (await stat(path)).isDirectory() ? await directoryFiles(path) : null;
     const full = protocol === 4;
     const result = await adapter.parse(path, entries, full);
-    console.log(full ? result : JSON.stringify(project(result, protocol)));
+    console.log(full ? result : await summaryJson(result, protocol, () => adapter.parse(path, entries, true)));
   }
 } finally {
   await adapter.close?.();
