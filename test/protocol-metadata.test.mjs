@@ -142,3 +142,18 @@ test('validate every completion score and bind the last valid occurrence', () =>
     }
   }
 });
+
+test('validate mixed-case completion scores in referenced resource metadata', () => {
+  const xml = modern.replace('y=2"/>', 'y=2"><metadata><adlcp:location>unit.xml</adlcp:location></metadata></resource>');
+  const files = new Map([['imsmanifest.xml', xml]]);
+  for (const behavior of [
+    '<BEHAVIOR><thresholdscoreforcompletion>NaN</thresholdscoreforcompletion></BEHAVIOR>',
+    '<behavior thresholdScoreForCompletion="NaN"/>',
+  ]) {
+    files.set('unit.xml', `<lom><technical><scormenginepackageproperties>${behavior}</scormenginepackageproperties></technical></lom>`);
+    assert.equal(parsePackage(files).error, 'PARSE');
+    assert.equal(JSON.parse(parsePackageJson(files)).error, 'PARSE');
+    files.delete('unit.xml');
+    assert.equal(parsePackage(files).moduleType, 'SCORM_2004');
+  }
+});
