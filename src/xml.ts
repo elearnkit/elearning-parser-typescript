@@ -7,7 +7,10 @@ export class Element {
   readonly name: string;
   readonly attr: Record<string, string>;
 
-  constructor(name: string, attr: Record<string, string>, readonly namespace: string) {
+  constructor(
+    name: string, attr: Record<string, string>, readonly namespace: string,
+    readonly declaredNamespaces: readonly string[],
+  ) {
     this.name = name;
     this.attr = attr;
   }
@@ -41,7 +44,10 @@ export function xml(source: string): Element | undefined {
   parser.on('opentag', tag => {
     if (stack.length >= 128) throw new Error('Too many levels');
     const attributes = Object.values(tag.attributes).filter(a => a.prefix !== 'xmlns');
-    const node = new Element(tag.local, Object.fromEntries(attributes.map(a => [a.local, a.value])), tag.uri);
+    const node = new Element(
+      tag.local, Object.fromEntries(attributes.map(a => [a.local, a.value])), tag.uri,
+      Object.values(tag.ns),
+    );
     if (!root) root = node;
     else stack.at(-1)?.children.push(node);
     stack.push(node);

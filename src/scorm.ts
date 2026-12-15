@@ -51,9 +51,10 @@ function sequencing(root: Element, scoCount: number): SequencingLevel {
 
 function threshold(node: Element): CompletionThreshold {
   const { completedByMeasure, minProgressMeasure, progressWeight } = node.attr;
+  const text = node.text.trim();
   return {
-    completedByMeasure: completedByMeasure !== 'false',
-    minProgressMeasure: Number(minProgressMeasure ?? node.text.trim()),
+    completedByMeasure: completedByMeasure === undefined ? !!text : completedByMeasure === 'true',
+    minProgressMeasure: Number(minProgressMeasure || text || 1),
     progressWeight: Number(progressWeight ?? 1),
   };
 }
@@ -72,8 +73,9 @@ function isSco(resource: Element): boolean {
 function firstLaunch(org: Element, resources: Map<string, Element>): string | undefined {
   const items = org.all('item');
   for (const item of items) {
-    const resource = resources.get(item.attr.identifierref);
-    if (resource && isSco(resource) && resource.attr.href) return resource.attr.href;
+    const ref = item.attr.identifierref?.trim();
+    const href = ref && resources.get(ref)?.attr.href;
+    if (href?.trim()) return href;
   }
   for (const item of items) {
     const href = firstLaunch(item, resources);
@@ -91,7 +93,11 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   const metadata = root?.child('metadata');
   const schema = metadata?.value('schemaversion') ?? '';
   const legacy = /^1\.2\b/.test(schema);
-  if (!root || root.name !== 'manifest' || (!legacy && !/^(2004|1\.3)\b/.test(schema))) {
+  // The v1p2 namespace identifies second edition. v1p3 alone cannot distinguish third and fourth.
+  const secondEdition = !schema &&
+    root?.declaredNamespaces.includes('http://www.adlnet.org/xsd/adlcp_v1p2');
+  if (!root || root.name !== 'manifest' ||
+      (!legacy && !secondEdition && !/^(2004|(?:CAM\s+)?1\.3)\b/i.test(schema))) {
     return failure('DETECTION');
   }
   const prefix = legacy ? 'SCORM12' : 'SCORM2004';
@@ -106,15 +112,16 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   const general = lom?.child('general');
   const organizations = root.child('organizations');
   const orgs = organizations?.all('organization') ?? [];
-  const defaultId = organizations?.attr.default;
-  const requested = orgs.find(org => org.attr.identifier === defaultId);
+  const defaultId = organizations?.attr.default?.trim();
+  const requested = orgs.find(org => org.attr.identifier?.trim() === defaultId);
   if (defaultId && !requested) errors.push(prefix + '_INVALID_DEFAULT_ORG');
   const org = requested ?? orgs[0];
+  if (!legacy && defaultId && org && !org.attr.identifier?.trim()) return failure('PARSE');
   const title = org?.value('title') || localized(general?.child('title'));
   if (!title) return failure('PARSE', [manifestFile, prefix + '_MISSING_TITLE']);
 
   const resources = root.child('resources')?.all('resource') ?? [];
-  const byId = new Map(resources.map(res => [res.attr.identifier, res]));
+  const byId = new Map(resources.map(res => [res.attr.identifier?.trim(), res]));
   const launchUrl = org && firstLaunch(org, byId);
   if (!launchUrl) return failure('PARSE', [manifestFile, prefix + '_MISSING_LAUNCH_URL']);
 
@@ -122,7 +129,7 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   const seen = new Set<string>();
   const duplicates = new Set<string>();
   for (const node of [root, ...orgs, ...resources]) {
-    const id = node.attr.identifier;
+    const id = node.attr.identifier?.trim();
     if (!id) continue;
     if (seen.has(id)) duplicates.add(id);
     seen.add(id);
@@ -131,15 +138,15 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   const referenced = new Set<string>();
   for (const organization of orgs) {
     for (const item of organization.descendants('item')) {
-      const ref = item.attr.identifierref;
+      const ref = item.attr.identifierref?.trim();
       if (!ref) continue;
       referenced.add(ref);
       if (!byId.has(ref)) errors.push(prefix + '_MISSING_RESOURCE_REF');
     }
   }
   for (const resource of resources) {
-    if (!referenced.has(resource.attr.identifier)) warnings.push('ORPHANED_RESOURCE');
-    if (isSco(resource) && !resource.attr.href) errors.push(prefix + '_MISSING_LAUNCH_URL');
+    if (!referenced.has(resource.attr.identifier?.trim())) warnings.push('ORPHANED_RESOURCE');
+    if (isSco(resource) && !resource.attr.href?.trim()) errors.push(prefix + '_MISSING_LAUNCH_URL');
   }
 
   const scores = new Map<string, number>();
@@ -153,7 +160,7 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   let scoItems = 0;
   for (const item of org.descendants('item')) {
     const { identifier, identifierref } = item.attr;
-    const resource = byId.get(identifierref);
+    const resource = identifierref && byId.get(identifierref.trim());
     if (resource && isSco(resource)) scoItems++;
     const score = item.value('masteryscore');
     if (score && Number.isFinite(Number(score))) scores.set(identifier, Number(score));

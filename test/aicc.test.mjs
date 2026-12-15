@@ -60,3 +60,12 @@ test('the first ROOT member selects the launch and descriptor independently of A
   files.set('DEMO.cst', 'block,member,prerequisites\nblock,TWO,');
   assert.equal(parsePackage(files).launchUrl, 'two.html');
 });
+
+test('multiline course description fills a missing launch descriptor and ends at the next section', () => {
+  const files = course();
+  files.set('Demo.CRS', files.get('Demo.CRS') +
+    '\r\n[Course_Description]\r\nFirst.\r\n\r\nA=B.\r\n[Other]\r\nIgnored');
+  assert.equal(parsePackage(files).description, 'First, "start"\nhere');
+  files.set('demo.des', 'system_id,description\nTWO,Second');
+  assert.equal(parsePackage(files).description, 'First.\n\nA=B.');
+});
