@@ -8,6 +8,15 @@ function parts(raw: string): { digits: string; scale: number } {
   return { digits, scale: fraction.length - Number(exp ?? 0) };
 }
 
+// Validate the signed 32-bit scale before formatting, without rounding the coefficient.
+export function completionScore(raw: string): string | undefined {
+  const text = raw.trim();
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) return undefined;
+  const { digits, scale } = parts(text);
+  if (scale < -2147483648 || scale > 2147483647) return undefined;
+  return (text.startsWith('-') && digits !== '0' ? '-' : '') + weight(text);
+}
+
 export function measure(raw: string): string {
   if (decimal(raw) === undefined) return '1.0000';
   const { digits, scale } = parts(raw);

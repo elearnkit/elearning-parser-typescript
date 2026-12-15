@@ -1,4 +1,4 @@
-import { measure, validThreshold } from './measures.ts';
+import { completionScore, measure, validThreshold } from './measures.ts';
 import {
   diagnostics, failure, type CompletionThreshold, type ParseResult,
   type Scorm2004Edition, type SequencingLevel,
@@ -113,6 +113,52 @@ function lomPath(location?: string): string | undefined {
   return parts.join('/');
 }
 
+// The reader binds names case-insensitively and keeps the last occurrence.
+// Java parses every score first, including attributes and repeated elements.
+function validScores(root: Element): boolean {
+  const stack = [root];
+  while (stack.length) {
+    const node = stack.pop()!;
+    if (node.name.toLowerCase() !== 'scormenginepackageproperties') {
+      for (const child of node.children) stack.push(child);
+      continue;
+    }
+    for (const behavior of node.children) {
+      if (behavior.name.toLowerCase() !== 'behavior') continue;
+      const values = [...Object.entries(behavior.attr),
+        ...behavior.children.map(child => [child.name, child.text])];
+      for (const [name, value] of values) {
+        if (name.toLowerCase() === 'thresholdscoreforcompletion' && value.trim() &&
+            completionScore(value) === undefined) return false;
+      }
+    }
+  }
+  return true;
+}
+
+function validPackageScores(root: Element, files: ReadonlyMap<string, string>,
+                            coursePath?: string, courseLom?: Element): boolean {
+  if (!validScores(root)) return false;
+  const checked = new Set<string>();
+  if (coursePath && courseLom && files.has(coursePath)) {
+    checked.add(coursePath);
+    if (!validScores(courseLom)) return false;
+  }
+  for (const metadata of root.descendants('metadata')) {
+    for (const child of metadata.children) {
+      if (child.name.toLowerCase() !== 'location') continue;
+      const path = lomPath(child.text.trim());
+      if (!path || checked.has(path)) continue;
+      checked.add(path);
+      const source = files.get(path);
+      if (source === undefined) continue;
+      const external = externalXml(source);
+      if (external && !validScores(external)) return false;
+    }
+  }
+  return true;
+}
+
 function localized(node?: Element): string | undefined {
   return node?.children.find(c => c.name === 'string' || c.name === 'langstring')?.text.trim();
 }
@@ -149,6 +195,7 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
     lom = externalXml(files.get(location)!);
     if (!lom) return failure('PARSE');
   }
+  if (!validPackageScores(root, files, location, lom)) return failure('PARSE');
   const general = lom?.child('general');
   const organizations = root.child('organizations');
   const orgs = organizations?.all('organization') ?? [];
@@ -182,7 +229,6 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   const referenced = new Set<string>();
   for (const organization of orgs) {
     for (const item of organization.descendants('item')) {
-      recordId(item);
       const ref = item.attr.identifierref?.trim();
       if (!ref) continue;
       referenced.add(ref);

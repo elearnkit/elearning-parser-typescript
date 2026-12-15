@@ -10,7 +10,7 @@ if [[ -f "$spec/bindings/generate.py" ]]; then
   python3 "$spec/bindings/generate.py" typescript | diff -u src/bindings.ts -
 fi
 npm run build
-python3 "$spec/runner/run.py" -- node scripts/adapter.mjs
+python3 "$spec/runner/run.py" -- ./scripts/parser-adapter.sh
 # The central matrix only installs Node. Library CI also verifies every portable target.
 if [[ "${PARSER_ALL_RUNTIMES:-}" == 1 ]]; then
   unset PARSER_REPORT

@@ -211,11 +211,7 @@ export function aicc(files: ReadonlyMap<string, string>, summary: ModuleMetadata
       prerequisitesMandatory: model?.mandatory ?? false,
     };
   });
-  let launchUrl = summary.launchUrl;
-  const root =
-    courseStructures.find((row) => row.block?.toUpperCase() === 'ROOT') ?? courseStructures[0];
-  const parameters = units.find((u) => u.System_ID === root?.member)?.web_launch;
-  if (parameters) launchUrl += (launchUrl.includes('?') ? '&' : '?') + parameters;
+  const launchUrl = summary.launchUrl;
   const manifest = {
     course,
     assignableUnits: units,

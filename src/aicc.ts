@@ -132,8 +132,12 @@ export function parseAicc(files: ReadonlyMap<string, string>): ParseResult | und
     const root = structure.find(row => row.block?.toUpperCase() === 'ROOT') ?? structure[0];
     const launchUnit = units.find(unit => unit.system_id === root?.member);
     if (!launchUnit) return failure('PARSE');
-    const launchUrl = launchUnit.file_name;
+    let launchUrl = launchUnit.file_name;
     if (!launchUrl) return failure('PARSE', [manifestFile, 'AICC_MISSING_LAUNCH_URL']);
+    // Java appends web_launch after the entire file name, including any fragment.
+    if (launchUnit.web_launch?.trim()) {
+      launchUrl += (launchUrl.includes('?') ? '&' : '?') + launchUnit.web_launch;
+    }
     const unitIds: string[] = [];
     for (const unit of units) {
       if (!unit.system_id) return failure('PARSE');
@@ -152,7 +156,7 @@ export function parseAicc(files: ReadonlyMap<string, string>): ParseResult | und
     return {
       moduleType: 'AICC', edition: 'AICC', manifestFile, identifier, title,
       description: description || fallback || null, launchUrl, version: course.get('version') || null,
-      durationSeconds: 0, multipleLaunchableUnits: unitIds.length > 1, xapiEnabled: false,
+      durationSeconds: 0, multipleLaunchableUnits: unitIds.length > 1, xapiEnabled: files.has('xAPI.js') || files.has('sendStatement.js'),
       ...diagnostics(manifestFile), details: { unitIds, prerequisites },
     };
   }

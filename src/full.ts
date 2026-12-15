@@ -69,8 +69,8 @@ function activities(reader: ManifestReader, root: Element, summary: ModuleMetada
         },
       ]),
     ),
-    blockIds: blocks.map((b) => b.id),
-    objectiveIds: [],
+    blockIds: (manifest.blocks ?? []).map((b: Fields) => b.id),
+    objectiveIds: (manifest.objectives?.objectives ?? []).map((o: Fields) => o.id),
     activityTypes: values('activityType'),
     courseContextTemplate: manifest.course.contextTemplate,
     assignableUnitContextTemplates: values('contextTemplate'),
@@ -101,6 +101,7 @@ function scoIds(values: (string | null)[]): (string | null)[] {
 function sequencing(manifest: Fields, items: Fields[], level: string): Fields {
   const indicators = new Set<string>();
   for (const key of ['imsss', 'adlseq', 'adlnav']) {
+    if (manifest['xmlns:' + key]) indicators.add(key.toUpperCase() + '_NAMESPACE');
     if (manifest['xsi:schemaLocation']?.toLowerCase().includes(key))
       indicators.add('SCHEMA_LOCATION_' + key.toUpperCase());
   }
@@ -180,6 +181,7 @@ function sequencing(manifest: Fields, items: Fields[], level: string): Fields {
     sequencingRules: 'RULES',
     objectives: 'OBJECTIVES',
     adlObjectives: 'ADL_OBJECTIVES',
+    auxiliaryResources: "AUXILIARY_RESOURCES",
     id: 'ID',
     idRef: 'IDREF',
     constrainChoiceConsiderations: 'CONSTRAIN_CHOICE',
@@ -219,14 +221,39 @@ function sequencing(manifest: Fields, items: Fields[], level: string): Fields {
   };
 }
 
-function scorm(reader: ManifestReader, root: Element, summary: ModuleMetadata): Fields {
-  const edition = summary.moduleType === 'SCORM_12' ? '12' : '2004';
+function readManifest(reader: ManifestReader, root: Element, edition: string): Fields {
   const manifest: Fields = Object.fromEntries(
     Object.entries(root.attr).filter(([k]) => ['identifier', 'version'].includes(k)),
   );
   for (const key of ['organizations', 'resources'])
     manifest[key] = reader.read(root.child(key), key + edition);
   if (root.child('metadata')) manifest.metadata = reader.read(root.child('metadata'), 'metadata');
+  if (edition === '12' && root.attr.base) manifest.base = root.attr.base;
+  if (edition === '2004') {
+    // Java binds ordinary prefix-named attributes here, ignoring xmlns declarations.
+    for (const prefix of ['adlcp', 'adlnav', 'adlseq', 'imsss']) {
+      if (prefix in root.attr) manifest['xmlns:' + prefix] = root.attr[prefix];
+    }
+    if ('schemaLocation' in root.attr) manifest['xsi:schemaLocation'] = root.attr.schemaLocation;
+    const collection = root.child('sequencingCollection');
+    if (collection) manifest.sequencingCollection = reader.read(collection, 'sequenceCollection');
+  }
+  const nested = root.all('manifest');
+  if (nested.length) {
+    manifest.subManifests = nested.map((node) => {
+      const child = readManifest(reader, node, edition);
+      // Nested manifests also serialize their derived SCO and objective IDs.
+      if (edition === '2004' && child.organizations?.organizationList && child.resources)
+        sequencing(child, [], 'NONE');
+      return child;
+    });
+  }
+  return manifest;
+}
+
+function scorm(reader: ManifestReader, root: Element, summary: ModuleMetadata): Fields {
+  const edition = summary.moduleType === 'SCORM_12' ? '12' : '2004';
+  const manifest = readManifest(reader, root, edition);
   const orgs: Fields[] = manifest.organizations.organizationList;
   const selected = orgs.find((o) => o.identifier === manifest.organizations.default) ?? orgs[0];
   const items = walk(selected.items, 'items');
@@ -250,9 +277,6 @@ function scorm(reader: ManifestReader, root: Element, summary: ModuleMetadata): 
       ),
     };
   }
-  if ('schemaLocation' in root.attr) manifest['xsi:schemaLocation'] = root.attr.schemaLocation;
-  const collection = root.child('sequencingCollection');
-  if (collection) manifest.sequencingCollection = reader.read(collection, 'sequenceCollection');
   return { manifest, ...sequencing(manifest, items, summary.details.sequencingLevel) };
 }
 
