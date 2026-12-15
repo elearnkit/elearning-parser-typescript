@@ -85,16 +85,21 @@ export function xml(source: string): Element | undefined {
 export function externalXml(source: string): Element | undefined {
   const root = xml(source);
   if (root || !source.includes('&')) return root;
+  // Skip each literal span in one pass. Delimiters inside it are ordinary text.
+  const opener = /<!--|<\?|<!\[CDATA\[/g;
+  const closers: Record<string, string> = { '<!--': '-->', '<?': '?>', '<![CDATA[': ']]>' };
   const chunks: string[] = [];
   let offset = 0;
   while (true) {
-    const start = source.indexOf('<![CDATA[', offset);
-    const text = source.slice(offset, start < 0 ? source.length : start);
-    chunks.push(text.replace(/&(?!(?:#|[A-Za-z])[A-Za-z0-9]*;)/g, '&amp;'));
-    if (start < 0) return xml(chunks.join(''));
-    const close = source.indexOf(']]>', start + 9);
+    const match = opener.exec(source);
+    const end = match?.index ?? source.length;
+    chunks.push(source.slice(offset, end).replace(/&(?!(?:#|[A-Za-z])[A-Za-z0-9]*;)/g, '&amp;'));
+    if (!match) return xml(chunks.join(''));
+    const delimiter = closers[match[0]];
+    const close = source.indexOf(delimiter, opener.lastIndex);
     if (close < 0) return undefined;
-    offset = close + 3;
-    chunks.push(source.slice(start, offset));
+    offset = close + delimiter.length;
+    chunks.push(source.slice(end, offset));
+    opener.lastIndex = offset;
   }
 }

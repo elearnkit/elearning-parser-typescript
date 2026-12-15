@@ -129,3 +129,12 @@ test('weights are checked before rounding and missing IDs never alias the string
   files.set('imsmanifest.xml', xml.replace('0.2', '1.0000000000000001'));
   assert.equal(parsePackageJson(files), '{"error":"PARSE","validation":null}');
 });
+
+test('LOM repair respects literal spans even when they contain other delimiters', () => {
+  const lom = '<lom><!-- <![CDATA[ --><?legacy <![CDATA[ ?><general><description>' +
+    '<string>A & B <![CDATA[<!-- & <?]]></string></description></general></lom>';
+  const files = new Map(course).set('metadata/lesson.xml', lom);
+  const { metadata } = JSON.parse(parsePackageJson(files));
+  const description = metadata.manifest.metadata.lom.general.description;
+  assert.equal(description.langStrings[0].value, 'A & B <!-- & <?');
+});
