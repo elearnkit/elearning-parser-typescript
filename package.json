@@ -1,6 +1,6 @@
 {
   "name": "@elearnkit/elearning-parser",
-  "version": "0.1.0-dev.0",
+  "version": "0.1.0",
   "description": "Parse SCORM, AICC, cmi5 and Tin Can packages in browsers, Node.js, Deno, Bun and Cloudflare Workers",
   "license": "Apache-2.0",
   "repository": {

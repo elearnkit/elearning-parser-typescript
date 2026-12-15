@@ -7,6 +7,8 @@ test('npm and JSR expose matching package metadata and entry points', async () =
   const npm = JSON.parse(await readFile('package.json', 'utf8'));
   const jsr = JSON.parse(await readFile('deno.json', 'utf8'));
   for (const field of ['name', 'version', 'license']) assert.equal(npm[field], jsr[field]);
+  assert.deepEqual(jsr.imports, Object.fromEntries(Object.entries(npm.dependencies)
+    .map(([name, version]) => [name, 'npm:' + name + '@' + version])));
   assert.deepEqual(Object.keys(npm.exports).sort(), Object.keys(jsr.exports).sort());
   for (const [key, source] of Object.entries(jsr.exports)) {
     const stem = source.replace('./src/', './dist/').replace(/\.ts$/, '');
