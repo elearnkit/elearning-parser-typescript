@@ -230,6 +230,7 @@ function readManifest(reader: ManifestReader, root: Element, edition: string): F
   if (root.child('metadata')) manifest.metadata = reader.read(root.child('metadata'), 'metadata');
   if (edition === '12' && root.attr.base) manifest.base = root.attr.base;
   if (edition === '2004') {
+    // Java binds ordinary prefix-named attributes here, ignoring xmlns declarations.
     for (const prefix of ['adlcp', 'adlnav', 'adlseq', 'imsss']) {
       if (prefix in root.attr) manifest['xmlns:' + prefix] = root.attr[prefix];
     }

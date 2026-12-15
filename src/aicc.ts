@@ -134,6 +134,7 @@ export function parseAicc(files: ReadonlyMap<string, string>): ParseResult | und
     if (!launchUnit) return failure('PARSE');
     let launchUrl = launchUnit.file_name;
     if (!launchUrl) return failure('PARSE', [manifestFile, 'AICC_MISSING_LAUNCH_URL']);
+    // Java appends web_launch after the entire file name, including any fragment.
     if (launchUnit.web_launch?.trim()) {
       launchUrl += (launchUrl.includes('?') ? '&' : '?') + launchUnit.web_launch;
     }

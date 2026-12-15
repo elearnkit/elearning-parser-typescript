@@ -238,7 +238,7 @@ primary objective IDs, rollup actions in declaration order and hidden navigation
 controls. AICC uses the first ROOT member in the course structure to resolve the
 launch file and descriptor, preserving the AU file's unit order. Multiple Tin Can
 launches and eLearnKit text extensions describe the first activity only.
-See the [shared contract](https://github.com/elearnkit/elearning-parser-spec/blob/7ddb4fb8eab52445d2de7acf3bec778c1bba3068/specification/contract.md).
+See the [shared contract](https://github.com/elearnkit/elearning-parser-spec/blob/04b464c19a7c4432f832303041380601a7b32c4c/specification/contract.md).
 
 ## Scope
 

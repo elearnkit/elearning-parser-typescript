@@ -1,4 +1,4 @@
-import { measure, validThreshold } from './measures.ts';
+import { completionScore, measure, validThreshold } from './measures.ts';
 import {
   diagnostics, failure, type CompletionThreshold, type ParseResult,
   type Scorm2004Edition, type SequencingLevel,
@@ -148,6 +148,12 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   if (location && files.has(location)) {
     lom = externalXml(files.get(location)!);
     if (!lom) return failure('PARSE');
+  }
+  for (const source of lom && lom !== metadata?.child('lom') ? [root, lom] : [root]) {
+    for (const properties of source.descendants('ScormEnginePackageProperties')) {
+      const score = properties.child('behavior')?.child('thresholdScoreForCompletion')?.text.trim();
+      if (score && completionScore(score) === undefined) return failure('PARSE');
+    }
   }
   const general = lom?.child('general');
   const organizations = root.child('organizations');

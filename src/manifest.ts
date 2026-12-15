@@ -1,4 +1,4 @@
-import { measure, weight } from './measures.ts';
+import { completionScore, measure, weight } from './measures.ts';
 import { models } from './bindings.ts';
 import { decimal, externalXml, type Element } from './xml.ts';
 import { Decimal, floating } from './wire.ts';
@@ -118,10 +118,8 @@ export class ManifestReader {
       if (field.startsWith('*')) value = nodes?.map((c) => this.read(c, field.slice(1))) ?? null;
       else if (field === 'text') value = raw ?? fallback;
       else if (field === 'decimal') {
-        if (raw && decimal(raw) !== undefined) {
-          const sign = raw.trim().startsWith('-') && Number(raw) !== 0 ? '-' : '';
-          value = new Decimal(sign + weight(raw));
-        }
+        const score = raw && completionScore(raw);
+        if (score) value = new Decimal(score);
       } else if (field === 'bool') {
         if (raw !== undefined) value = ['true', '1'].includes(raw.trim().toLowerCase());
       } else if (field === 'int' || field === 'float') {
