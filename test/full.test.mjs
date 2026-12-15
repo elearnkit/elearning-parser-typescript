@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parsePackageJson, parseZipJson } from '../dist/index.js';
+import { parsePackage, parsePackageJson, parseZipJson } from '../dist/index.js';
 import { Decimal, encode } from '../dist/wire.js';
 import { course, manifest, zip } from './package.mjs';
 
@@ -78,13 +78,54 @@ test('full AICC takes launch parameters from the selected ROOT member', () => {
     ['map.des', 'system_id,title\nONE,North\nTWO,East'],
     [
       'map.au',
-      'system_id,file_name,web_launch,mastery_score,max_score\nONE,a.html,a=1,1,1e-309\nTWO,b.html,b=2,0.5%,100',
+      'system_id,file_name,web_launch,mastery_score,max_score\nONE,a.html,a=1,1,1e-309\nTWO,b.html#section,b=2,0.5%,100',
     ],
   ]);
   const { metadata } = JSON.parse(parsePackageJson(files));
-  assert.equal(metadata.manifest.launchUrl, 'b.html?b=2');
+  assert.equal(metadata.manifest.launchUrl, 'b.html#section?b=2');
   assert.deepEqual(
     metadata.manifest.assignableUnits.map((u) => u.masteryScoreNormalized),
     [1, 0.5],
   );
+});
+
+test('summary and complete response use the last repeated completion threshold', () => {
+  const xml = manifest.replace('1.2</schemaversion>', '2004 4th Edition</schemaversion>')
+    .replace('</item>', '<completionThreshold progressWeight="0.2" minProgressMeasure="0.1"/>' +
+      '<completionThreshold progressWeight="0.7" minProgressMeasure="0.9"/></item>');
+  const files = new Map(course).set('imsmanifest.xml', xml);
+  const thresholds = parsePackage(files).details.completionThresholds;
+  assert.equal(thresholds.intro.progressWeight, 0.7);
+  assert.equal(thresholds.intro.minProgressMeasure, 0.9);
+  assert.deepEqual(JSON.parse(parsePackageJson(files)).metadata.completionThresholds, thresholds);
+});
+
+test('unclosed CDATA cannot be repaired', () => {
+  const files = new Map(course).set('metadata/lesson.xml', '<lom>one & two' + '<![CDATA['.repeat(10000));
+  assert.equal(parsePackageJson(files), '{"error":"PARSE","validation":null}');
+});
+
+test('deep AICC prerequisites serialize without recursive stack growth', () => {
+  const files = new Map([
+    ['course.crs', '[Course]\nCourse_ID=map\nCourse_Title=Map'],
+    ['course.cst', 'block,member,prerequisites\nROOT,A,\nROOT,B,' + '!'.repeat(10000) + 'A'],
+    ['course.des', 'system_id,title\nA,North\nB,East'],
+    ['course.au', 'system_id,file_name\nA,a.html\nB,b.html'],
+  ]);
+  const raw = parsePackageJson(files);
+  assert.ok(raw.includes('"ast":{"children":[{"children":['));
+  assert.ok(raw.endsWith('"warnings":[]}}'));
+});
+
+test('weights are checked before rounding and missing IDs never alias the string null', async () => {
+  const { summaryJson } = await import('../scripts/project.mjs');
+  const xml = manifest.replace('1.2</schemaversion>', '2004 4th Edition</schemaversion>')
+    .replace('identifier="intro"', 'identifier="null"')
+    .replace('</item>', '<completionThreshold progressWeight="0.2"/></item>' +
+      '<item identifierref="start"><completionThreshold progressWeight="0.8"/></item>');
+  const files = new Map(course).set('imsmanifest.xml', xml);
+  const summary = await summaryJson(parsePackage(files), 3, () => parsePackageJson(files));
+  assert.equal(JSON.parse(summary).details.completionThresholds.null.progressWeight, 0.2);
+  files.set('imsmanifest.xml', xml.replace('0.2', '1.0000000000000001'));
+  assert.equal(parsePackageJson(files), '{"error":"PARSE","validation":null}');
 });

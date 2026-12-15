@@ -233,7 +233,7 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
     const hidden = item.child('presentation')?.child('navigationInterface')?.all('hideLMSUI')
       .map(node => node.text.trim()).filter(value => navigation.has(value));
     if (hidden?.length) hiddenNavigation.set(identifier, hidden);
-    const completion = item.child('completionThreshold');
+    const completion = item.all('completionThreshold').at(-1);
     if (completion) thresholds.set(identifier, threshold(completion));
   }
   const common = {

@@ -24,24 +24,43 @@ function quote(value: string): string {
   );
 }
 
-/** Sort keys explicitly, including integer-like keys normally reordered by JSON.stringify. */
+/** Traverse deep AICC expressions without consuming one call frame per AST node. */
 export function encode(value: unknown): string {
-  if (value instanceof Decimal) return value.text;
-  if (Array.isArray(value)) return '[' + value.map(encode).join(',') + ']';
-  if (typeof value === 'string') return quote(value);
-  if (value !== null && typeof value === 'object') {
-    const fields = value as Record<string, unknown>;
-    return (
-      '{' +
-      Object.keys(fields)
-        .sort()
-        .map((k) => quote(k) + ':' + encode(fields[k]))
-        .join(',') +
-      '}'
-    );
+  const output: string[] = [];
+  const stack: ({ value: unknown } | string)[] = [{ value }];
+  while (stack.length) {
+    const token = stack.pop()!;
+    if (typeof token === 'string') {
+      output.push(token);
+      continue;
+    }
+    const current = token.value;
+    if (current instanceof Decimal) output.push(current.text);
+    else if (typeof current === 'string') output.push(quote(current));
+    else if (Array.isArray(current)) {
+      output.push('[');
+      stack.push(']');
+      for (let i = current.length - 1; i >= 0; i--) {
+        stack.push({ value: current[i] });
+        if (i) stack.push(',');
+      }
+    } else if (current !== null && typeof current === 'object') {
+      output.push('{');
+      stack.push('}');
+      const fields = current as Record<string, unknown>;
+      // Explicit sort also preserves lexical order for integer-like keys.
+      const keys = Object.keys(fields).sort();
+      for (let i = keys.length - 1; i >= 0; i--) {
+        const k = keys[i];
+        stack.push({ value: fields[k] }, quote(k) + ':');
+        if (i) stack.push(',');
+      }
+    } else {
+      if (current === undefined || (typeof current === 'number' && !Number.isFinite(current))) {
+        throw new TypeError('Invalid JSON value');
+      }
+      output.push(JSON.stringify(current));
+    }
   }
-  if (value === undefined || (typeof value === 'number' && !Number.isFinite(value))) {
-    throw new TypeError('Invalid JSON value');
-  }
-  return JSON.stringify(value);
+  return output.join('');
 }

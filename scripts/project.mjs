@@ -23,7 +23,7 @@ export async function summaryJson(result, protocol, readFull) {
     ?? organizations.organizationList[0];
   function visit(items) {
     for (const item of items ?? []) {
-      if (item.completionThreshold && Object.hasOwn(thresholds, item.identifier)) {
+      if (item.identifier && item.completionThreshold && Object.hasOwn(thresholds, item.identifier)) {
         thresholds[item.identifier].progressWeight = new Decimal(item.completionThreshold.progressWeight);
       }
       visit(item.items);

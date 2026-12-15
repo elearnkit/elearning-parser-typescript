@@ -31,10 +31,18 @@ export function weight(raw = '1'): string {
   return padded.slice(0, -scale) + '.' + padded.slice(-scale);
 }
 
+// Compare the significant digits directly. A binary float rounds 1.0000000000000001 to 1.
+function inRange(raw: string, signed: boolean): boolean {
+  if (decimal(raw) === undefined) return false;
+  const { digits, scale } = parts(raw);
+  if (!Number.isInteger(scale) || Math.abs(scale) > 2147483647) return false;
+  if (digits === '0') return true;
+  if (!signed && raw.trim().startsWith('-')) return false;
+  return digits.length <= scale ||
+    (digits.length === scale + 1 && /^10*$/.test(digits));
+}
+
 export function validThreshold(node: Element): boolean {
-  const weight = decimal(node.attr.progressWeight ?? '1');
-  const min = decimal(node.attr.minProgressMeasure ?? (node.text.trim() || '1'));
-  return (
-    weight !== undefined && weight >= 0 && weight <= 1 && min !== undefined && Math.abs(min) <= 1
-  );
+  return inRange(node.attr.progressWeight ?? '1', false) &&
+    inRange(node.attr.minProgressMeasure ?? (node.text.trim() || '1'), true);
 }
