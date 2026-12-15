@@ -58,11 +58,18 @@ test('empty and attribute thresholds default to one, text keeps an explicit zero
     { completedByMeasure: false, minProgressMeasure: 1, progressWeight: 0.25 });
   assert.deepEqual(threshold('<adlcp:completionThreshold minProgressMeasure="0"/>'),
     { completedByMeasure: false, minProgressMeasure: 0, progressWeight: 1 });
-  assert.deepEqual(threshold('<adlcp:completionThreshold xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" ' +
-    'xsi:type="decimal">0.7</adlcp:completionThreshold>'),
-    { completedByMeasure: true, minProgressMeasure: 0.7, progressWeight: 1 });
   assert.deepEqual(threshold('<adlcp:completionThreshold>0</adlcp:completionThreshold>'),
     { completedByMeasure: true, minProgressMeasure: 0, progressWeight: 1 });
+});
+
+test('third-edition text thresholds keep their meaning with schema hints in a ZIP', async () => {
+  const threshold = '<adlcp:completionThreshold xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" ' +
+    'xmlns:xs="http://www.w3.org/2001/XMLSchema" xsi:type="xs:decimal">0.7</adlcp:completionThreshold>';
+  const xml = modern.replace('4th Edition', '3rd Edition').replace('</item>', threshold + '</item>');
+  for (const result of [parse(xml), await parseZip(await zip(files(xml)))]) {
+    assert.deepEqual(result.details.completionThresholds.intro,
+      { completedByMeasure: true, minProgressMeasure: 0.7, progressWeight: 1 });
+  }
 });
 
 test('completedByMeasure accepts XML boolean spellings and surrounding whitespace', () => {
