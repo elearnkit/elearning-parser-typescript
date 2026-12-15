@@ -1,8 +1,9 @@
+import { measure, validThreshold } from './measures.ts';
 import {
   diagnostics, failure, type CompletionThreshold, type ParseResult,
   type Scorm2004Edition, type SequencingLevel,
 } from './types.ts';
-import { decimal, xml, type Element } from './xml.ts';
+import { decimal, externalXml, xml, type Element } from './xml.ts';
 
 const timeouts = new Set(['exit,message', 'exit,no message', 'continue,message', 'continue,no message']);
 const rollups = new Set(['satisfied', 'notSatisfied', 'completed', 'incomplete']);
@@ -67,7 +68,7 @@ function threshold(node: Element): CompletionThreshold {
     minProgressMeasure === undefined && progressWeight === undefined;
   return {
     completedByMeasure: flag(completedByMeasure, simple),
-    minProgressMeasure: decimal(minProgressMeasure ?? text) ?? 1,
+    minProgressMeasure: Number(measure(minProgressMeasure ?? (text || '1'))),
     progressWeight: decimal(progressWeight) ?? 1,
   };
 }
@@ -120,7 +121,12 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   const manifestFile = 'imsmanifest.xml';
   const root = xml(files.get(manifestFile)!);
   const metadata = root?.child('metadata');
-  const schema = metadata?.value('schemaversion') ?? '';
+  // Some authoring tools put ADL version metadata on the organization.
+  // Use it only for detection. Course-level LOM still comes from the manifest.
+  const nested = root?.child('organizations')?.all('organization')
+    .map(org => org.child('metadata'))
+    .find(meta => meta?.value('schema').toUpperCase() === 'ADL SCORM');
+  const schema = metadata?.value('schemaversion') || nested?.value('schemaversion') || '';
   const legacy = /^1\.2\b/.test(schema);
   // The v1p2 namespace identifies second edition. v1p3 alone cannot distinguish third and fourth.
   const secondEdition = !schema &&
@@ -129,6 +135,9 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
       (!legacy && !secondEdition && !/^(2004|(?:CAM\s+)?1\.3)\b/i.test(schema))) {
     return failure('DETECTION');
   }
+  if (!legacy && [...root.descendants('completionThreshold')].some(n => !validThreshold(n))) {
+    return failure('PARSE');
+  }
   if (!root.attr.identifier?.trim()) return failure('PARSE');
   const prefix = legacy ? 'SCORM12' : 'SCORM2004';
   const errors: string[] = [];
@@ -136,7 +145,7 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   const location = lomPath(metadata?.value('location'));
   let lom = metadata?.child('lom');
   if (location && files.has(location)) {
-    lom = xml(files.get(location)!);
+    lom = externalXml(files.get(location)!);
     if (!lom) return failure('PARSE');
   }
   const general = lom?.child('general');

@@ -6,6 +6,9 @@ if [[ $# -ne 1 ]]; then
 fi
 spec=$(cd "$1" && pwd)
 cd "$(dirname "$0")/.."
+if [[ -f "$spec/bindings/generate.py" ]]; then
+  python3 "$spec/bindings/generate.py" typescript | diff -u src/bindings.ts -
+fi
 npm run build
 python3 "$spec/runner/run.py" -- node scripts/adapter.mjs
 # The central matrix only installs Node. Library CI also verifies every portable target.

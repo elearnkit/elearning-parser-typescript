@@ -12,9 +12,9 @@ export async function readEntries(
   const files = new Map<string, string>();
   for await (const entry of entries) {
     const { name } = entry;
-    if (name === 'xAPI.js' || name === 'sendStatement.js') {
+    if (/(^|\/)(xAPI|sendStatement)\.js$/.test(name)) {
       files.set(name, '');
-    } else if (/\.(xml|crs|au|des|cst)$/i.test(name)) {
+    } else if (/\.(xml|crs|au|des|cst|ort|pre)$/i.test(name)) {
       remaining -= entry.size ?? 0;
       if (remaining < 0 || files.has(name)) return undefined;
       files.set(name, await entry.read());

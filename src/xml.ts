@@ -80,3 +80,10 @@ export function xml(source: string): Element | undefined {
     return undefined;
   }
 }
+
+/** Legacy external LOM writers may leave an unescaped ampersand in a URL or vCard. */
+export function externalXml(source: string): Element | undefined {
+  const root = xml(source);
+  if (root || !source.includes('&')) return root;
+  return xml(source.replace(/&(?!(?:#|[A-Za-z])[A-Za-z0-9]*;)/g, '&amp;'));
+}
