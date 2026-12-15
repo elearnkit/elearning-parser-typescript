@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 (2026-12-15)
+
+- Preserve nested SCORM manifests, sequencing rules, package properties and
+  precise completion scores. Invalid scores now produce a parse error.
+- Match Java's handling of repeated SCORM item IDs, AICC launch parameters,
+  cmi5 blocks and objective references.
+- Verify summaries and complete JSON against 277 packages from draft
+  0.6.0-draft.1 on Node.js, Deno, Bun, Chromium and Cloudflare Workers.
+
 ## 0.3.0 (2026-12-15)
 
 Use parseZipJson or parsePathJson to read complete Java-compatible JSON,

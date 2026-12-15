@@ -10,12 +10,12 @@ Both registries expose the same ESM entry points and TypeScript types.
 
 ```sh
 # npm
-npm install @elearnkit/elearning-parser@0.3.0
+npm install @elearnkit/elearning-parser@0.4.0
 ```
 
 ```sh
 # Deno with JSR
-deno add jsr:@elearnkit/elearning-parser@0.3.0
+deno add jsr:@elearnkit/elearning-parser@0.4.0
 ```
 
 With either installation, parse a ZIP obtained by your application.
@@ -77,7 +77,7 @@ A separate click invokes the host function with the original File.
 
 ## Complete JSON from source
 
-Version 0.3.0 adds the full Java-compatible parse and validation record.
+Use the JSON functions to get the complete Java-compatible parse and validation record.
 
 ```ts
 import { parseZipJson } from '@elearnkit/elearning-parser';
