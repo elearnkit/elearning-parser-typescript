@@ -240,12 +240,12 @@ primary objective IDs, rollup actions in declaration order and hidden navigation
 controls. AICC uses the first ROOT member in the course structure to resolve the
 launch file and descriptor, preserving the AU file's unit order. Multiple Tin Can
 launches and eLearnKit text extensions describe the first activity only.
-See the [shared contract](https://github.com/elearnkit/elearning-parser-spec/blob/06bec6f09071e92c5ee0666af46beee660a51104/specification/contract.md).
+See the [shared contract](https://github.com/elearnkit/elearning-parser-spec/blob/7ddb4fb8eab52445d2de7acf3bec778c1bba3068/specification/contract.md).
 
 ## Scope
 
 The implementation targets the [shared parser specification](https://github.com/elearnkit/elearning-parser-spec)
-and reports the supported metadata projection. It expects UTF-8 manifests at
+and supports summary and complete JSON responses. It expects UTF-8 manifests at
 package root and can resolve package-relative SCORM course LOM XML. ZIP
 inspection limits XML and AICC metadata to 16 MiB total. A directly referenced
 resource with an href can launch even when marked as an asset or untyped.
