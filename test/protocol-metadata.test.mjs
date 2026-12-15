@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parsePackage } from '../dist/core.js';
+import { parsePackage, parsePackageJson } from '../dist/core.js';
 import { parseZip } from '../dist/zip.js';
 import { course, manifest, zip } from './package.mjs';
 
@@ -121,4 +121,24 @@ test('cmi5 moveOn and mastery scores use the supported vocabulary and unit inter
   const result = parse(xml, 'cmi5.xml');
   assert.deepEqual(result.details.moveOn, { four: 'NOT_APPLICABLE' });
   assert.deepEqual(result.details.masteryScores, { four: 1 });
+});
+
+test('validate every completion score and bind the last valid occurrence', () => {
+  const score = value => `<thresholdScoreForCompletion>${value}</thresholdScoreForCompletion>`;
+  for (const separator of ['', '</behavior><behavior>']) {
+    for (const [first, last] of [['0.1', 'bad'], ['bad', '0.2'], ['0.1', '0.2'], ['0.1', '']]) {
+      const xml = modern.replace('</metadata>', `<lom><technical><ScormEnginePackageProperties>
+        <behavior>${score(first)}${separator}${score(last)}</behavior>
+      </ScormEnginePackageProperties></technical></lom></metadata>`);
+      const files = new Map([['imsmanifest.xml', xml]]);
+      const full = JSON.parse(parsePackageJson(files));
+      if (first === 'bad' || last === 'bad') {
+        assert.equal(parsePackage(files).error, 'PARSE');
+        assert.equal(full.error, 'PARSE');
+      } else {
+        const properties = full.metadata.manifest.metadata.lom.technical.packageProperties;
+        assert.equal(properties.behavior.thresholdScoreForCompletion, last ? 0.2 : null);
+      }
+    }
+  }
 });

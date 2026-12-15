@@ -151,8 +151,13 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   }
   for (const source of lom && lom !== metadata?.child('lom') ? [root, lom] : [root]) {
     for (const properties of source.descendants('ScormEnginePackageProperties')) {
-      const score = properties.child('behavior')?.child('thresholdScoreForCompletion')?.text.trim();
-      if (score && completionScore(score) === undefined) return failure('PARSE');
+      // Java validates every occurrence before retaining the last bound value.
+      for (const behavior of properties.all('behavior')) {
+        for (const node of behavior.all('thresholdScoreForCompletion')) {
+          const score = node.text.trim();
+          if (score && completionScore(score) === undefined) return failure('PARSE');
+        }
+      }
     }
   }
   const general = lom?.child('general');
