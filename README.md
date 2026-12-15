@@ -124,25 +124,28 @@ export default {
 
 ## Browser API
 
-Use the package root in a bundler. To serve plain ESM without a bundler,
-copy `dist/browser.js` from the npm package to your site and use the local
-file URL in the import below. The following example assumes
-a file input named `course` and a preview element named `preview`.
+For a browser without a bundler, copy `dist/browser.js` from the npm package
+into the same directory as this HTML file and serve both from your site.
+With a bundler, import `parseZip` from `@elearnkit/elearning-parser` instead.
 
-```ts
-import { parseZip } from '@elearnkit/elearning-parser';
+```html
+<label>Course ZIP <input id="course" type="file" accept=".zip"></label>
+<pre id="preview"></pre>
+<script type="module">
+  import { parseZip } from './browser.js';
 
-const input = document.querySelector<HTMLInputElement>('#course')!;
-const preview = document.querySelector('#preview')!;
-input.addEventListener('change', async () => {
-  const file = input.files?.[0];
-  if (!file) return;
-  const result = await parseZip(file);
-  if (input.files?.[0] !== file) return;
-  preview.textContent = 'error' in result
-    ? [result.error, ...result.errors].join(' ')
-    : JSON.stringify(result, null, 2);
-});
+  const input = document.querySelector('#course');
+  const preview = document.querySelector('#preview');
+  input.addEventListener('change', async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    const result = await parseZip(file);
+    if (input.files?.[0] !== file) return;
+    preview.textContent = 'error' in result
+      ? [result.error, ...result.errors].join(' ')
+      : JSON.stringify(result, null, 2);
+  });
+</script>
 ```
 
 `parseZip` accepts a File, Blob, Uint8Array or ArrayBuffer. For decoded manifests,

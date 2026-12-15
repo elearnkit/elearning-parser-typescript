@@ -62,6 +62,14 @@ test('empty and attribute thresholds default to one, text keeps an explicit zero
     { completedByMeasure: true, minProgressMeasure: 0, progressWeight: 1 });
 });
 
+test('completedByMeasure accepts XML boolean spellings and surrounding whitespace', () => {
+  for (const [value, expected] of [['1', true], [' true ', true], ['0', false], [' false ', false]]) {
+    const threshold = '<adlcp:completionThreshold completedByMeasure="' + value + '"/>';
+    const result = parse(modern.replace('</item>', threshold + '</item>'));
+    assert.equal(result.details.completionThresholds.intro.completedByMeasure, expected, value);
+  }
+});
+
 test('SCORM 2004 fallback requires an identified organization when a default was specified', () => {
   const xml = modern.replace('adlcp:scormtype="sco"', '').replace('default="birdwatching"', 'default="missing"');
   const validFallback = parse(xml);

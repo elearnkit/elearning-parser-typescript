@@ -52,8 +52,9 @@ function sequencing(root: Element, scoCount: number): SequencingLevel {
 function threshold(node: Element): CompletionThreshold {
   const { completedByMeasure, minProgressMeasure, progressWeight } = node.attr;
   const text = node.text.trim();
+  const flag = completedByMeasure?.trim();
   return {
-    completedByMeasure: completedByMeasure === undefined ? !!text : completedByMeasure === 'true',
+    completedByMeasure: flag === undefined ? !!text : flag === 'true' || flag === '1',
     minProgressMeasure: Number(minProgressMeasure || text || 1),
     progressWeight: Number(progressWeight ?? 1),
   };
