@@ -95,7 +95,7 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   const legacy = /^1\.2\b/.test(schema);
   // The v1p2 namespace identifies second edition. v1p3 alone cannot distinguish third and fourth.
   const secondEdition = !schema &&
-    root?.declaredNamespaces.includes('http://www.adlnet.org/xsd/adlcp_v1p2');
+    root?.declaredNamespaces.some(uri => uri === 'http://www.adlnet.org/xsd/adlcp_v1p2');
   if (!root || root.name !== 'manifest' ||
       (!legacy && !secondEdition && !/^(2004|(?:CAM\s+)?1\.3)\b/i.test(schema))) {
     return failure('DETECTION');

@@ -43,6 +43,7 @@ test('CAM 1.3 and an explicit v1p2 namespace identify SCORM 2004 second edition'
   assert.equal(parse(cam).edition, 'SCORM_2004_2ND_EDITION');
   assert.equal(parse(noVersion).edition, 'SCORM_2004_2ND_EDITION');
   assert.equal(parse(noVersion.replace('adlcp_v1p2', 'adlcp_v1p3')).error, 'DETECTION');
+  assert.equal(parse(noVersion.replace('adlcp_v1p2', 'adlcp_v1p2-other')).error, 'DETECTION');
   assert.equal(parse(noVersion.replace('adlcp_v1p2', 'adlcp_rootv1p2')).error, 'DETECTION');
   assert.equal(parse(noVersion.replace('adlcp_v1p2', 'other') +
     '<!-- http://www.adlnet.org/xsd/adlcp_v1p2 -->').error, 'DETECTION');
