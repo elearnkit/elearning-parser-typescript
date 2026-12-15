@@ -1,6 +1,6 @@
 {
   "name": "@elearnkit/elearning-parser",
-  "version": "0.1.0-dev.0",
+  "version": "0.1.0",
   "license": "Apache-2.0",
   "exports": {
     ".": "./src/index.ts",
@@ -15,5 +15,9 @@
       "README.md",
       "LICENSE"
     ]
+  },
+  "imports": {
+    "@zip.js/zip.js": "npm:@zip.js/zip.js@^2.27.0",
+    "saxes": "npm:saxes@^6.0.0"
   }
 }

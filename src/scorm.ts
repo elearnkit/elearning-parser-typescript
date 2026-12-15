@@ -2,13 +2,24 @@ import {
   diagnostics, failure, type CompletionThreshold, type ParseResult,
   type Scorm2004Edition, type SequencingLevel,
 } from './types.ts';
-import { xml, type Element } from './xml.ts';
+import { decimal, xml, type Element } from './xml.ts';
+
+const timeouts = new Set(['exit,message', 'exit,no message', 'continue,message', 'continue,no message']);
+const rollups = new Set(['satisfied', 'notSatisfied', 'completed', 'incomplete']);
+const navigation = new Set(['continue', 'previous', 'exit', 'exitAll', 'abandon', 'abandonAll', 'suspendAll']);
+
+function flag(value?: string, fallback = false): boolean {
+  if (value === undefined) return fallback;
+  const text = value.trim();
+  return text === 'true' || text === '1';
+}
 
 function seconds(value = ''): number {
   const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/.exec(value);
   if (!match) return 0;
   const [, days = '0', hours = '0', minutes = '0', secs = '0'] = match;
-  return Number(days) * 86400 + Number(hours) * 3600 + Number(minutes) * 60 + Number(secs);
+  const total = Number(days) * 86400 + Number(hours) * 3600 + Number(minutes) * 60 + Number(secs);
+  return Number.isFinite(total) ? total : 0;
 }
 
 function sequencing(root: Element, scoCount: number): SequencingLevel {
@@ -22,20 +33,20 @@ function sequencing(root: Element, scoCount: number): SequencingLevel {
               Object.values(a).some(value => seconds(value) > 0)) return 'FULL';
           break;
         case 'controlMode':
-          if (a.choice === 'false' || a.choiceExit === 'false' || a.forwardOnly === 'true' ||
-              a.useCurrentAttemptObjectiveInfo === 'false' ||
-              a.useCurrentAttemptProgressInfo === 'false') return 'FULL';
+          if (!flag(a.choice, true) || !flag(a.choiceExit, true) || flag(a.forwardOnly) ||
+              !flag(a.useCurrentAttemptObjectiveInfo, true) ||
+              !flag(a.useCurrentAttemptProgressInfo, true)) return 'FULL';
           minimal = true;
           break;
         case 'deliveryControls':
-          if (a.tracked === 'false' ||
-              (a.completionSetByContent === 'true') !== (a.objectiveSetByContent === 'true')) {
+          if (!flag(a.tracked, true) ||
+              flag(a.completionSetByContent) !== flag(a.objectiveSetByContent)) {
             return 'FULL';
           }
           minimal = true;
           break;
         case 'randomizationControls':
-          if (Number(a.selectCount) > 0 || a.reorderChildren === 'true' ||
+          if (Number(a.selectCount) > 0 || flag(a.reorderChildren) ||
               [a.selectionTiming, a.randomizationTiming].some(t => t && t !== 'never')) {
             return 'FULL';
           }
@@ -51,10 +62,13 @@ function sequencing(root: Element, scoCount: number): SequencingLevel {
 
 function threshold(node: Element): CompletionThreshold {
   const { completedByMeasure, minProgressMeasure, progressWeight } = node.attr;
+  const text = node.text.trim();
+  const simple = !!text && completedByMeasure === undefined &&
+    minProgressMeasure === undefined && progressWeight === undefined;
   return {
-    completedByMeasure: completedByMeasure !== 'false',
-    minProgressMeasure: Number(minProgressMeasure ?? node.text.trim()),
-    progressWeight: Number(progressWeight ?? 1),
+    completedByMeasure: flag(completedByMeasure, simple),
+    minProgressMeasure: decimal(minProgressMeasure ?? text) ?? 1,
+    progressWeight: decimal(progressWeight) ?? 1,
   };
 }
 
@@ -72,13 +86,30 @@ function isSco(resource: Element): boolean {
 function firstLaunch(org: Element, resources: Map<string, Element>): string | undefined {
   const items = org.all('item');
   for (const item of items) {
-    const resource = resources.get(item.attr.identifierref);
-    if (resource && isSco(resource) && resource.attr.href) return resource.attr.href;
+    const ref = item.attr.identifierref?.trim();
+    const href = ref && resources.get(ref)?.attr.href;
+    if (href?.trim()) return href.trim();
   }
   for (const item of items) {
     const href = firstLaunch(item, resources);
     if (href) return href;
   }
+}
+
+/** Resolve course-relative LOM paths without a filesystem or network lookup. */
+function lomPath(location?: string): string | undefined {
+  if (!location || location.startsWith('/') || !/\.xml$/i.test(location)) return;
+  const parts: string[] = [];
+  for (const part of location.split('/')) {
+    if (!part || part === '.') continue;
+    if (part === '..') {
+      if (!parts.length) return;
+      parts.pop();
+    } else {
+      parts.push(part);
+    }
+  }
+  return parts.join('/');
 }
 
 function localized(node?: Element): string | undefined {
@@ -91,13 +122,18 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   const metadata = root?.child('metadata');
   const schema = metadata?.value('schemaversion') ?? '';
   const legacy = /^1\.2\b/.test(schema);
-  if (!root || root.name !== 'manifest' || (!legacy && !/^(2004|1\.3)\b/.test(schema))) {
+  // The v1p2 namespace identifies second edition. v1p3 alone cannot distinguish third and fourth.
+  const secondEdition = !schema &&
+    root?.declaredNamespaces.some(uri => uri === 'http://www.adlnet.org/xsd/adlcp_v1p2');
+  if (!root || root.name !== 'manifest' ||
+      (!legacy && !secondEdition && !/^(2004|(?:CAM\s+)?1\.3)\b/i.test(schema))) {
     return failure('DETECTION');
   }
+  if (!root.attr.identifier?.trim()) return failure('PARSE');
   const prefix = legacy ? 'SCORM12' : 'SCORM2004';
   const errors: string[] = [];
   const warnings: string[] = [];
-  const location = metadata?.value('location');
+  const location = lomPath(metadata?.value('location'));
   let lom = metadata?.child('lom');
   if (location && files.has(location)) {
     lom = xml(files.get(location)!);
@@ -106,40 +142,43 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   const general = lom?.child('general');
   const organizations = root.child('organizations');
   const orgs = organizations?.all('organization') ?? [];
-  const defaultId = organizations?.attr.default;
-  const requested = orgs.find(org => org.attr.identifier === defaultId);
+  const defaultId = organizations?.attr.default?.trim();
+  const requested = orgs.find(org => org.attr.identifier?.trim() === defaultId);
   if (defaultId && !requested) errors.push(prefix + '_INVALID_DEFAULT_ORG');
   const org = requested ?? orgs[0];
+  if (!legacy && defaultId && org && !org.attr.identifier?.trim()) return failure('PARSE');
   const title = org?.value('title') || localized(general?.child('title'));
   if (!title) return failure('PARSE', [manifestFile, prefix + '_MISSING_TITLE']);
 
   const resources = root.child('resources')?.all('resource') ?? [];
-  const byId = new Map(resources.map(res => [res.attr.identifier, res]));
+  const byId = new Map(resources.map(res => [res.attr.identifier?.trim(), res]));
   const launchUrl = org && firstLaunch(org, byId);
   if (!launchUrl) return failure('PARSE', [manifestFile, prefix + '_MISSING_LAUNCH_URL']);
 
   // Diagnostics span the entire manifest. The launch and SCO item count use one organization.
   const seen = new Set<string>();
   const duplicates = new Set<string>();
-  for (const node of [root, ...orgs, ...resources]) {
-    const id = node.attr.identifier;
-    if (!id) continue;
+  function recordId(node: Element): void {
+    const id = node.attr.identifier?.trim();
+    if (!id) return;
     if (seen.has(id)) duplicates.add(id);
     seen.add(id);
   }
-  for (const _ of duplicates) errors.push('DUPLICATE_IDENTIFIER');
+  for (const node of [root, ...orgs, ...resources]) recordId(node);
   const referenced = new Set<string>();
   for (const organization of orgs) {
     for (const item of organization.descendants('item')) {
-      const ref = item.attr.identifierref;
+      recordId(item);
+      const ref = item.attr.identifierref?.trim();
       if (!ref) continue;
       referenced.add(ref);
       if (!byId.has(ref)) errors.push(prefix + '_MISSING_RESOURCE_REF');
     }
   }
+  for (const _ of duplicates) errors.push('DUPLICATE_IDENTIFIER');
   for (const resource of resources) {
-    if (!referenced.has(resource.attr.identifier)) warnings.push('ORPHANED_RESOURCE');
-    if (isSco(resource) && !resource.attr.href) errors.push(prefix + '_MISSING_LAUNCH_URL');
+    if (!referenced.has(resource.attr.identifier?.trim())) warnings.push('ORPHANED_RESOURCE');
+    if (isSco(resource) && !resource.attr.href?.trim()) errors.push(prefix + '_MISSING_LAUNCH_URL');
   }
 
   const scores = new Map<string, number>();
@@ -152,32 +191,35 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   const scoCount = resources.filter(isSco).length;
   let scoItems = 0;
   for (const item of org.descendants('item')) {
-    const { identifier, identifierref } = item.attr;
-    const resource = byId.get(identifierref);
+    const ref = item.attr.identifierref?.trim();
+    const resource = ref && byId.get(ref);
     if (resource && isSco(resource)) scoItems++;
-    const score = item.value('masteryscore');
-    if (score && Number.isFinite(Number(score))) scores.set(identifier, Number(score));
-    const rule = item.value('prerequisites');
-    if (rule) prerequisites.set(identifier, rule);
+    const identifier = item.attr.identifier?.trim();
+    if (!identifier) continue;
     if (legacy) {
+      const score = decimal(item.value('masteryscore'));
+      if (score !== undefined && score >= 0 && score <= 100) scores.set(identifier, score);
+      const rule = item.value('prerequisites');
+      if (rule) prerequisites.set(identifier, rule);
       const action = item.value('timelimitaction') || item.value('timeLimitAction');
-      if (action) timeLimitActions.set(identifier, action);
+      if (timeouts.has(action)) timeLimitActions.set(identifier, action);
       continue;
     }
     const seq = item.child('sequencing');
     const primary = seq?.child('objectives')?.child('primaryObjective')?.attr.objectiveID;
-    if (primary) primaryObjectives.set(identifier, primary);
+    if (primary?.trim()) primaryObjectives.set(identifier, primary);
     const actions = seq?.child('rollupRules')?.all('rollupRule')
-      .map(rule => rule.child('rollupAction')?.attr.action).filter((a): a is string => !!a);
+      .flatMap(rule => rule.all('rollupAction')).map(node => node.attr.action)
+      .filter(action => rollups.has(action));
     if (actions?.length) rollupActions.set(identifier, actions);
     const hidden = item.child('presentation')?.child('navigationInterface')?.all('hideLMSUI')
-      .map(node => node.text.trim()).filter(Boolean);
+      .map(node => node.text.trim()).filter(value => navigation.has(value));
     if (hidden?.length) hiddenNavigation.set(identifier, hidden);
     const completion = item.child('completionThreshold');
     if (completion) thresholds.set(identifier, threshold(completion));
   }
   const common = {
-    manifestFile, identifier: root.attr.identifier ?? '', title, launchUrl,
+    manifestFile, identifier: root.attr.identifier, title, launchUrl,
     description: localized(general?.child('description')) || null,
     version: root.attr.version ?? null,
     durationSeconds: seconds(lom?.child('technical')?.child('duration')?.value('duration')),

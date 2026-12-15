@@ -1,20 +1,22 @@
 import { diagnostics, failure, type AiccPrerequisite, type ParseResult } from './types.ts';
 
-function readCourse(text: string): Map<string, string> {
+function readCourse(text: string) {
   const fields = new Map<string, string>();
-  let inCourse = false;
+  const description: string[] = [];
+  let section = '';
   for (const raw of text.split(/\r\n?|\n/)) {
     const line = raw.trim();
-    if (line.startsWith('[')) {
-      inCourse = line.toLowerCase() === '[course]';
+    if (line.startsWith('[') && line.endsWith(']')) {
+      section = line.toLowerCase();
       continue;
     }
+    if (section === '[course_description]') description.push(raw);
     const equals = line.indexOf('=');
-    if (inCourse && equals > 0) {
+    if (section === '[course]' && equals > 0) {
       fields.set(line.slice(0, equals).trim().toLowerCase(), line.slice(equals + 1).trim());
     }
   }
-  return fields;
+  return { fields, description: description.join('\n').trim() };
 }
 
 // Records can span lines. A doubled quote inside a quoted field is literal.
@@ -108,7 +110,7 @@ export function parseAicc(files: ReadonlyMap<string, string>): ParseResult | und
     const cst = entries.get(stem + '.cst');
     if (!au || !des || !cst) continue;
 
-    const course = readCourse(files.get(manifestFile)!);
+    const { fields: course, description: fallback } = readCourse(files.get(manifestFile)!);
     const title = course.get('course_title');
     if (!title) return failure('PARSE', [manifestFile, 'AICC_MISSING_TITLE']);
     const identifier = course.get('course_id');
@@ -127,17 +129,18 @@ export function parseAicc(files: ReadonlyMap<string, string>): ParseResult | und
       unitIds.push(unit.system_id);
     }
     const description = descriptors.find(row => row.system_id === launchUnit.system_id)?.description;
+    const knownUnits = new Set(unitIds);
     const prerequisites: AiccPrerequisite[] = [];
     for (const row of structure) {
       if (!row.prerequisites) continue;
-      if (!row.member) return failure('PARSE');
+      if (!knownUnits.has(row.member)) return failure('PARSE');
       const rule = prerequisite(row.member, row.prerequisites);
       if (!rule) return failure('PARSE');
       prerequisites.push(rule);
     }
     return {
       moduleType: 'AICC', edition: 'AICC', manifestFile, identifier, title,
-      description: description || null, launchUrl, version: course.get('version') || null,
+      description: description || fallback || null, launchUrl, version: course.get('version') || null,
       durationSeconds: 0, multipleLaunchableUnits: unitIds.length > 1, xapiEnabled: false,
       ...diagnostics(manifestFile), details: { unitIds, prerequisites },
     };

@@ -1,18 +1,43 @@
 # eLearning Parser for TypeScript
 
-Inspect SCORM 1.2, SCORM 2004, AICC, cmi5 and Tin Can packages in browsers,
-Node.js, Deno, Bun and Cloudflare Workers. Read a local course ZIP, preview its launch metadata and decide whether
-to upload it. The parser never uploads a package or runs its course content.
-
-This is a development build. The npm and JSR package configurations both use
-`@elearnkit/elearning-parser`. Neither package has been published.
+Inspect SCORM 1.2, SCORM 2004, AICC, cmi5 and Tin Can packages. Read a course
+ZIP, preview its launch metadata and review validation findings before import.
+The parser never uploads a package or runs its course content.
 
 ## Installation and examples
 
-After publication, install with `npm install @elearnkit/elearning-parser` or
-`deno add jsr:@elearnkit/elearning-parser`. Both use the same public subpaths.
-For the current development build, run `npm ci && npm run build` from a checkout.
-On Node.js 24, inspect a folder or archive with the [CLI example](examples/inspect.ts).
+Use one of the following commands when version 0.1.0 is available on your
+registry. Both packages expose the same ESM entry points and TypeScript types.
+
+```sh
+# npm
+npm install @elearnkit/elearning-parser@0.1.0
+```
+
+```sh
+# Deno with JSR
+deno add jsr:@elearnkit/elearning-parser@0.1.0
+```
+
+With either installation, parse a ZIP obtained by your application.
+
+```ts
+import { parseZip } from '@elearnkit/elearning-parser';
+
+export async function preview(file: File) {
+  const result = await parseZip(file);
+  if ('error' in result) return { failure: result.error, issues: result.diagnostics };
+  return { title: result.title, launch: result.launchUrl, issues: result.diagnostics };
+}
+```
+
+The npm package targets Node.js 22+. The portable API is tested on Node.js 24,
+Deno 2.9.8, Bun 1.4.5, Chromium and local Cloudflare workerd without
+`nodejs_compat`. Only Node.js needs the `/node` entry point for filesystem
+access. Browser applications can bundle the portable entry points.
+
+To try a checkout before publication, run `npm ci && npm run build` on Node.js
+24, then inspect a folder or archive with the [CLI example](https://github.com/elearnkit/elearning-parser-typescript/blob/main/examples/inspect.ts).
 
 ```sh
 node examples/inspect.ts ./course.zip
@@ -99,24 +124,28 @@ export default {
 
 ## Browser API
 
-Use the package root in a bundler, or import the standalone ESM build from
-`./dist/browser.js` when serving your own page. The following example assumes
-a file input named `course` and a preview element named `preview`.
+For a browser without a bundler, copy `dist/browser.js` from the npm package
+into the same directory as this HTML file and serve both from your site.
+With a bundler, import `parseZip` from `@elearnkit/elearning-parser` instead.
 
-```ts
-import { parseZip } from '@elearnkit/elearning-parser';
+```html
+<label>Course ZIP <input id="course" type="file" accept=".zip"></label>
+<pre id="preview"></pre>
+<script type="module">
+  import { parseZip } from './browser.js';
 
-const input = document.querySelector<HTMLInputElement>('#course')!;
-const preview = document.querySelector('#preview')!;
-input.addEventListener('change', async () => {
-  const file = input.files?.[0];
-  if (!file) return;
-  const result = await parseZip(file);
-  if (input.files?.[0] !== file) return;
-  preview.textContent = 'error' in result
-    ? [result.error, ...result.errors].join(' ')
-    : JSON.stringify(result, null, 2);
-});
+  const input = document.querySelector('#course');
+  const preview = document.querySelector('#preview');
+  input.addEventListener('change', async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    const result = await parseZip(file);
+    if (input.files?.[0] !== file) return;
+    preview.textContent = 'error' in result
+      ? [result.error, ...result.errors].join(' ')
+      : JSON.stringify(result, null, 2);
+  });
+</script>
 ```
 
 `parseZip` accepts a File, Blob, Uint8Array or ArrayBuffer. For decoded manifests,
@@ -196,7 +225,12 @@ See the [shared contract](https://github.com/elearnkit/elearning-parser-spec/blo
 The implementation targets the [shared parser specification](https://github.com/elearnkit/elearning-parser-spec)
 and reports the supported metadata projection. It expects UTF-8 manifests at
 package root and can resolve package-relative SCORM course LOM XML. ZIP
-inspection limits XML and AICC metadata to 16 MiB total. The current SCORM
+inspection limits XML and AICC metadata to 16 MiB total. A directly referenced
+resource with an href can launch even when marked as an asset or untyped.
+For SCORM 2004, `CAM 1.3` identifies second edition. Without a schema version,
+the manifest must declare the ADL `adlcp_v1p2` namespace to identify second
+edition. `adlcp_v1p3` alone cannot distinguish third from fourth edition,
+so the parser reports `DETECTION` in that case. The current SCORM
 sequencing classification covers the tested controls. Full standards validation,
 course playback and sequencing execution are outside the library's scope.
 
@@ -217,12 +251,16 @@ request locally.
 With Deno 2.9.8 and Bun 1.4.5 on the path, run `npm run test:runtimes` after
 building. This compares a SCORM course across the core, ZIP and remote adapters
 in Node.js, Deno, Bun and local Cloudflare workerd without `nodejs_compat`.
-Use `npm run test:package` to pack, install and type-check a standalone consumer
-and run the CLI example against a fixture. Use `deno publish --dry-run --no-lock`
-in a clean checkout to check the JSR payload. Neither publishes a package.
+Run `npm run test:package` with Node.js and Deno. This installs the npm
+tarball outside the checkout, links a separate Deno consumer to the JSR
+source payload and type-checks and runs both against a sample package.
+The Deno consumer uses the locked runtime dependencies installed via npm.
+Run `deno publish --dry-run --no-lock` from a clean checkout to verify JSR's
+file selection. These checks do not publish packages or exercise registry
+authentication.
 
 To run the same shared cases as CI, use Python 3.11 or later and the
-[workflow's pinned specification](.github/workflows/ci.yml).
+[workflow's pinned specification](https://github.com/elearnkit/elearning-parser-typescript/blob/main/.github/workflows/ci.yml).
 
 ```sh
 git clone https://github.com/elearnkit/elearning-parser-spec.git ../elearning-parser-spec
@@ -240,7 +278,7 @@ decoded directory entries. Chromium receives ZIPs through the preview file
 input with subsequent network requests blocked and checked. Omit
 `PARSER_ALL_RUNTIMES` for Node.js alone.
 
-See the [release guide](RELEASING.md) for versioning, changelog generation and
+See the [release guide](https://github.com/elearnkit/elearning-parser-typescript/blob/main/RELEASING.md) for versioning, changelog generation and
 the manually approved npm and JSR publishing workflow.
 
 ## License

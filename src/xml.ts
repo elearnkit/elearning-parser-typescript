@@ -1,13 +1,23 @@
 import { SaxesParser } from 'saxes';
 
-/** Manifest elements are addressed by local name regardless of namespace prefix. */
+/** XML decimal values cannot use JavaScript hexadecimal literals or nonfinite numbers. */
+export function decimal(value?: string): number | undefined {
+  const text = value?.trim();
+  if (!text || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/u.test(text)) return undefined;
+  const result = Number(text);
+  return Number.isFinite(result) ? result : undefined;
+}
+
 export class Element {
   text = '';
   children: Element[] = [];
   readonly name: string;
   readonly attr: Record<string, string>;
 
-  constructor(name: string, attr: Record<string, string>, readonly namespace: string) {
+  constructor(
+    name: string, attr: Record<string, string>, readonly namespace: string,
+    readonly declaredNamespaces: readonly string[],
+  ) {
     this.name = name;
     this.attr = attr;
   }
@@ -37,11 +47,21 @@ export function xml(source: string): Element | undefined {
   const parser = new SaxesParser({ xmlns: true });
   const stack: Element[] = [];
   let root: Element | undefined;
+  let cmi5Namespace: string | undefined;
   parser.on('doctype', () => { throw new Error('Unsupported DTD'); });
   parser.on('opentag', tag => {
     if (stack.length >= 128) throw new Error('Too many levels');
-    const attributes = Object.values(tag.attributes).filter(a => a.prefix !== 'xmlns');
-    const node = new Element(tag.local, Object.fromEntries(attributes.map(a => [a.local, a.value])), tag.uri);
+    // Preserve foreign names in cmi5 so extensions cannot replace core elements or attributes.
+    if (!root && tag.local === 'courseStructure') cmi5Namespace = tag.uri;
+    const name = cmi5Namespace !== undefined && tag.uri !== cmi5Namespace
+      ? '{' + tag.uri + '}' + tag.local : tag.local;
+    const attributes = Object.values(tag.attributes).filter(a => a.prefix !== 'xmlns' && a.name !== 'xmlns');
+    const node = new Element(
+      name, Object.fromEntries(attributes.map(a => [
+        cmi5Namespace === undefined ? a.local : a.name, a.value,
+      ])), tag.uri,
+      Object.values(tag.ns),
+    );
     if (!root) root = node;
     else stack.at(-1)?.children.push(node);
     stack.push(node);
