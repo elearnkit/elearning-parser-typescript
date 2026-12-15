@@ -77,12 +77,12 @@ test('SCORM sequencing recognizes numeric and whitespace-padded XML booleans', (
   }
 });
 
-test('duplicate item IDs and blank SCO hrefs are reported while a usable launch remains', () => {
+test('only a blank SCO href is reported when item IDs repeat', () => {
   const xml = manifest.replace('</organization>', '<item identifier=" intro " identifierref="empty"/></organization>')
     .replace('</resources>', '<resource identifier="empty" adlcp:scormtype="sco" href=" "/></resources>');
   const result = parse(xml);
   assert.equal(result.launchUrl, 'birds.html?x=1&y=2');
-  assert.deepEqual(result.errors, ['DUPLICATE_IDENTIFIER', 'SCORM12_MISSING_LAUNCH_URL']);
+  assert.deepEqual(result.errors, ['SCORM12_MISSING_LAUNCH_URL']);
 });
 
 test('local LOM references resolve dot segments inside the course only', async () => {

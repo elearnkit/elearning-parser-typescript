@@ -117,7 +117,12 @@ export class ManifestReader {
       let value: any = fallback;
       if (field.startsWith('*')) value = nodes?.map((c) => this.read(c, field.slice(1))) ?? null;
       else if (field === 'text') value = raw ?? fallback;
-      else if (field === 'bool') {
+      else if (field === 'decimal') {
+        if (raw && decimal(raw) !== undefined) {
+          const sign = raw.trim().startsWith('-') && Number(raw) !== 0 ? '-' : '';
+          value = new Decimal(sign + weight(raw));
+        }
+      } else if (field === 'bool') {
         if (raw !== undefined) value = ['true', '1'].includes(raw.trim().toLowerCase());
       } else if (field === 'int' || field === 'float') {
         const n = decimal(raw);

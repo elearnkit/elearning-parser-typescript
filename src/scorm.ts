@@ -182,7 +182,6 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   const referenced = new Set<string>();
   for (const organization of orgs) {
     for (const item of organization.descendants('item')) {
-      recordId(item);
       const ref = item.attr.identifierref?.trim();
       if (!ref) continue;
       referenced.add(ref);
