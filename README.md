@@ -6,17 +6,16 @@ The parser never uploads a package or runs its course content.
 
 ## Installation and examples
 
-Use one of the following commands when version 0.2.0 is available on your
-registry. Both packages expose the same ESM entry points and TypeScript types.
+Both registries expose the same ESM entry points and TypeScript types.
 
 ```sh
 # npm
-npm install @elearnkit/elearning-parser@0.2.0
+npm install @elearnkit/elearning-parser@0.3.0
 ```
 
 ```sh
 # Deno with JSR
-deno add jsr:@elearnkit/elearning-parser@0.2.0
+deno add jsr:@elearnkit/elearning-parser@0.3.0
 ```
 
 With either installation, parse a ZIP obtained by your application.
@@ -78,8 +77,7 @@ A separate click invokes the host function with the original File.
 
 ## Complete JSON from source
 
-The development build exposes the full Java-compatible parse and validation
-record. The published 0.2.0 package predates these functions.
+Version 0.3.0 adds the full Java-compatible parse and validation record.
 
 ```ts
 import { parseZipJson } from '@elearnkit/elearning-parser';

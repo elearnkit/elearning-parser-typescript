@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 (2026-12-15)
+
+Use parseZipJson or parsePathJson to read complete Java-compatible JSON,
+including nested manifests and validation findings. Keep the returned string
+for byte comparisons. Existing summary functions remain available.
+All five runtime targets now check the complete output against draft 0.5.0-draft.1.
+
 ## 0.2.0 (2026-12-15)
 
 This release brings the TypeScript parser to JSR under the same package name
