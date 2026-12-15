@@ -1,6 +1,6 @@
 import { diagnostics, failure, type AiccPrerequisite, type ParseResult } from './types.ts';
 
-function readCourse(text: string) {
+export function readCourse(text: string, sectionName = '[course]') {
   const fields = new Map<string, string>();
   const description: string[] = [];
   let section = '';
@@ -12,7 +12,7 @@ function readCourse(text: string) {
     }
     if (section === '[course_description]') description.push(raw);
     const equals = line.indexOf('=');
-    if (section === '[course]' && equals > 0) {
+    if (section === sectionName && equals > 0) {
       fields.set(line.slice(0, equals).trim().toLowerCase(), line.slice(equals + 1).trim());
     }
   }
@@ -20,16 +20,21 @@ function readCourse(text: string) {
 }
 
 // Records can span lines. A doubled quote inside a quoted field is literal.
-function readTable(text: string): Record<string, string>[] | undefined {
+export function readTable(text: string, preserveLineBreaks = false, preserveHeader = false): Record<string, string>[] | undefined {
+  if (!preserveLineBreaks) text = text.replace(/\r\n?/g, "\n");
   const rows: Record<string, string>[] = [];
   let columns: string[] | undefined;
   let record: string[] = [];
   let field = '';
   let quoted = false;
-  const source = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n') + '\n';
+  const source = text.replace(/^\uFEFF/, '') + '\n';
 
   for (let i = 0; i < source.length; i++) {
-    const ch = source[i];
+    let ch = source[i];
+    if (!quoted && ch === '\r') {
+      if (source[i + 1] === '\n') i++;
+      ch = '\n';
+    }
     if (ch === '"') {
       if (quoted && source[i + 1] === '"') {
         field += '"';
@@ -43,7 +48,7 @@ function readTable(text: string): Record<string, string>[] | undefined {
       if (ch === '\n') {
         if (record.some(Boolean)) {
           if (!columns) {
-            columns = record.map(name => name.toLowerCase());
+            columns = preserveHeader ? record : record.map(name => name.toLowerCase());
           } else {
             rows.push(Object.fromEntries(columns.map((name, n) => [name, record[n] ?? ''])));
           }
@@ -61,13 +66,13 @@ const precedence = new Map([['NOT', 3], ['AND', 2], ['OR', 1]]);
 const symbols = new Map([['!', 'NOT'], ['&', 'AND'], ['|', 'OR']]);
 
 // Convert infix prerequisites to postfix without evaluating learner state.
-function prerequisite(unitId: string, expression: string): AiccPrerequisite | undefined {
+export function prerequisite(unitId: string, expression: string): AiccPrerequisite | undefined {
   const operators: string[] = [];
   const postfix: string[] = [];
   const optional = new Set<string>();
   let expectOperand = true;
   let star = false;
-  for (const [token] of expression.matchAll(/[()!&|*]|[^\s()!&|*]+/g)) {
+  for (const [token] of expression.replace(/\*(?=\s)/g, '').matchAll(/[()!&|*]|[^\s()!&|*]+/g)) {
     const op = symbols.get(token) ?? token.toUpperCase();
     if (star && (precedence.has(op) || ['(', ')', '*'].includes(token))) return undefined;
     if (token === '(' || op === 'NOT') {
@@ -117,6 +122,12 @@ export function parseAicc(files: ReadonlyMap<string, string>): ParseResult | und
     const units = readTable(files.get(au)!);
     const descriptors = readTable(files.get(des)!);
     const structure = readTable(files.get(cst)!);
+    for (const suffix of ['.pre', '.ort']) {
+      const optional = entries.get(stem + suffix);
+      if (optional && files.get(optional)?.trim() && !readTable(files.get(optional)!)) {
+        return failure('PARSE');
+      }
+    }
     if (!identifier || !units || !descriptors || !structure) return failure('PARSE');
     const root = structure.find(row => row.block?.toUpperCase() === 'ROOT') ?? structure[0];
     const launchUnit = units.find(unit => unit.system_id === root?.member);

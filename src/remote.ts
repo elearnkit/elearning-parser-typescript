@@ -1,7 +1,7 @@
-import { parsePackage } from './core.ts';
+import { parsePackage, parsePackageJson } from './core.ts';
 import { readEntries, type PackageEntry } from './entries.ts';
 import { failure, type ParseResult } from './types.ts';
-import { parseZip } from './zip.ts';
+import { parseZip, parseZipJson } from './zip.ts';
 
 type Paths = Iterable<string> | AsyncIterable<string>;
 type Contents = string | Uint8Array | ArrayBuffer | Blob;
@@ -39,4 +39,16 @@ export async function parseRemote(storage: PackageStorage): Promise<ParseResult>
 export async function parseRemoteZip(response: Response): Promise<ParseResult> {
   if (!response.ok) throw new Error('ZIP request failed with HTTP ' + response.status);
   return parseZip(await response.blob());
+}
+
+/** Inspect unpacked storage without a provider SDK. Listing and read failures propagate. */
+export async function parseRemoteJson(storage: PackageStorage): Promise<string> {
+  const files = await readEntries(entries(storage));
+  return files ? parsePackageJson(files) : '{"error":"PARSE","validation":null}';
+}
+
+/** Consume a ZIP response obtained by the caller. HTTP failures reject the promise. */
+export async function parseRemoteZipJson(response: Response): Promise<string> {
+  if (!response.ok) throw new Error('ZIP request failed with HTTP ' + response.status);
+  return parseZipJson(await response.blob());
 }

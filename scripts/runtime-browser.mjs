@@ -15,7 +15,7 @@ export async function startBrowser() {
     page.setDefaultTimeout(5000);
     await page.goto('http://127.0.0.1:' + server.address().port);
     await page.evaluate(async () => {
-      window.parsePackage = (await import('/browser.js')).parsePackage;
+      window.parser = await import('/browser.js');
     });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -24,14 +24,18 @@ export async function startBrowser() {
       return route.abort();
     });
     return {
-      async parse(path, entries) {
+      async parse(path, entries, full) {
         if (entries) {
-          return page.evaluate(files => window.parsePackage(new Map(files)), entries);
+          return page.evaluate(({ files, path, full }) => full
+            ? window.parser.parsePackageJson(new Map(files), path)
+            : window.parser.parsePackage(new Map(files)), { files: entries, path, full });
         }
         await page.getByLabel('Course ZIP').setInputFiles(path);
         const output = page.locator('#result');
         await output.waitFor({ state: 'visible' });
-        const result = JSON.parse(await output.textContent());
+        const result = full
+          ? await page.getByLabel('Course ZIP').evaluate(input => window.parser.parseZipJson(input.files[0]))
+          : JSON.parse(await output.textContent());
         if (errors.length) throw new Error(errors.join('\n'));
         return result;
       },

@@ -1,7 +1,7 @@
 // Exercise the public entry points without any filesystem or provider SDK.
-import { parsePackage } from '@elearnkit/elearning-parser/core';
-import { parseZip } from '@elearnkit/elearning-parser/zip';
-import { parseRemote, parseRemoteZip } from '@elearnkit/elearning-parser/remote';
+import { parsePackage, parsePackageJson } from '@elearnkit/elearning-parser/core';
+import { parseZip, parseZipJson } from '@elearnkit/elearning-parser/zip';
+import { parseRemote, parseRemoteZip, parseRemoteJson, parseRemoteZipJson } from '@elearnkit/elearning-parser/remote';
 import { course } from '../package.mjs';
 
 export async function verify(bytes) {
@@ -17,6 +17,11 @@ export async function verify(bytes) {
       return new TextEncoder().encode(course.get(name));
     },
   };
+  const json = parsePackageJson(course);
+  for (const value of [await parseZipJson(bytes), await parseRemoteJson(storage),
+    await parseRemoteZipJson(new Response(bytes))]) {
+    if (value !== json) throw new Error('Full serialization differs across adapters');
+  }
   for (const [source, actual] of [
     ['bytes', await parseZip(bytes)],
     ['blob', await parseZip(new Blob([bytes]))],

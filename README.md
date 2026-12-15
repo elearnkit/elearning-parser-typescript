@@ -76,6 +76,28 @@ displays an upload button if the host supplies an asynchronous
 The button stays disabled until parsing succeeds with no validation errors.
 A separate click invokes the host function with the original File.
 
+## Complete JSON from source
+
+The development build exposes the full Java-compatible parse and validation
+record. The published 0.2.0 package predates these functions.
+
+```ts
+import { parseZipJson } from '@elearnkit/elearning-parser';
+
+const file = document.querySelector<HTMLInputElement>('#course')?.files?.[0];
+if (file) {
+  const json = await parseZipJson(file);
+  console.log(JSON.parse(json).validation);
+}
+```
+
+Use `parsePackageJson` for decoded entries, `parseRemoteJson` or
+`parseRemoteZipJson` for storage and responses, and `parsePathJson` from
+`@elearnkit/elearning-parser/node` for local paths. Keep the returned string
+for byte comparisons. Parsing and reserializing it can change decimal precision
+and object order. The existing summary APIs still expose title and launch URL.
+Directory errors can include the absolute package path in a validation message.
+
 ## Portable API
 
 For a decoded package, include UTF-8 text and the relative paths of marker

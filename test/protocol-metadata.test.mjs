@@ -39,7 +39,15 @@ test('SCORM 1.2 leaves unsupported scores, timeouts and unidentified item detail
   }
 });
 
-test('SCORM 2004 retains supported controls and finite completion values only', () => {
+test('SCORM 2004 rejects invalid completion measures and nonfinite weights', () => {
+  for (const attr of ['minProgressMeasure="invalid"', 'progressWeight="Infinity"',
+    'minProgressMeasure="invalid" progressWeight="Infinity"', 'progressWeight="2"']) {
+    const result = parse(modern.replace('</item>', '<completionThreshold ' + attr + '/></item>'));
+    assert.deepEqual(result, { error: 'PARSE', errors: [], warnings: [], diagnostics: [] });
+  }
+});
+
+test('SCORM 2004 retains supported controls and completion defaults', () => {
   const result = parse(modern.replace('</item>', `
     <sequencing><rollupRules>
       <rollupRule><rollupAction action="end"/></rollupRule>
@@ -48,7 +56,7 @@ test('SCORM 2004 retains supported controls and finite completion values only', 
     <presentation><navigationInterface>
       <hideLMSUI>start</hideLMSUI><hideLMSUI>exit</hideLMSUI>
     </navigationInterface></presentation>
-    <completionThreshold minProgressMeasure="invalid" progressWeight="Infinity"/>
+    <completionThreshold/>
   </item>`));
   assert.deepEqual(result.details, {
     sequencingLevel: 'FULL',

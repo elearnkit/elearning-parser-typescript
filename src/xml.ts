@@ -80,3 +80,26 @@ export function xml(source: string): Element | undefined {
     return undefined;
   }
 }
+
+/** Legacy external LOM writers may leave an unescaped ampersand in a URL or vCard. */
+export function externalXml(source: string): Element | undefined {
+  const root = xml(source);
+  if (root || !source.includes('&')) return root;
+  // Skip each literal span in one pass. Delimiters inside it are ordinary text.
+  const opener = /<!--|<\?|<!\[CDATA\[/g;
+  const closers: Record<string, string> = { '<!--': '-->', '<?': '?>', '<![CDATA[': ']]>' };
+  const chunks: string[] = [];
+  let offset = 0;
+  while (true) {
+    const match = opener.exec(source);
+    const end = match?.index ?? source.length;
+    chunks.push(source.slice(offset, end).replace(/&(?!(?:#|[A-Za-z])[A-Za-z0-9]*;)/g, '&amp;'));
+    if (!match) return xml(chunks.join(''));
+    const delimiter = closers[match[0]];
+    const close = source.indexOf(delimiter, opener.lastIndex);
+    if (close < 0) return undefined;
+    offset = close + delimiter.length;
+    chunks.push(source.slice(end, offset));
+    opener.lastIndex = offset;
+  }
+}

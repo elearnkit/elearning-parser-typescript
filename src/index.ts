@@ -1,3 +1,3 @@
 export * from './core.ts';
-export { parseZip } from './zip.ts';
-export { parseRemote, parseRemoteZip, type PackageStorage } from './remote.ts';
+export { parseZip, parseZipJson } from './zip.ts';
+export { parseRemote, parseRemoteZip, parseRemoteJson, parseRemoteZipJson, type PackageStorage } from './remote.ts';
