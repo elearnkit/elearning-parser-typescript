@@ -6,17 +6,17 @@ The parser never uploads a package or runs its course content.
 
 ## Installation and examples
 
-Use one of the following commands when version 0.1.0 is available on your
+Use one of the following commands when version 0.2.0 is available on your
 registry. Both packages expose the same ESM entry points and TypeScript types.
 
 ```sh
 # npm
-npm install @elearnkit/elearning-parser@0.1.0
+npm install @elearnkit/elearning-parser@0.2.0
 ```
 
 ```sh
 # Deno with JSR
-deno add jsr:@elearnkit/elearning-parser@0.1.0
+deno add jsr:@elearnkit/elearning-parser@0.2.0
 ```
 
 With either installation, parse a ZIP obtained by your application.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 (2026-12-15)
+
+This release brings the TypeScript parser to JSR under the same package name
+and version as npm. Both packages use the GitHub Actions release workflow.
+The parser behavior and public API are unchanged from npm 0.1.0.
+
 ## 0.1.0 (2026-12-15)
 
 The first TypeScript parser supports SCORM 1.2, SCORM 2004, AICC, cmi5 and
@@ -13,8 +19,8 @@ before importing content into a learning platform.
   prerequisites, mastery scores, launch targets and activity details.
 - Show structured diagnostics with a code, severity and package-relative
   location. Distinguish detection and parse failures from recoverable findings.
-- Use the same ESM API and TypeScript types on npm and JSR. The portable
-  entry points run on Node.js, Deno, Bun, browsers and Cloudflare Workers.
+- Use the ESM API and TypeScript types on npm. The portable entry points
+  run on Node.js, Deno, Bun, browsers and Cloudflare Workers.
 
 The compatibility target is [parser spec 0.4.0-draft.1](https://github.com/elearnkit/elearning-parser-spec/tree/06bec6f09071e92c5ee0666af46beee660a51104).
 The parser expects UTF-8 manifests at the package root and limits ZIP metadata
