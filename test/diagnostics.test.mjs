@@ -30,7 +30,7 @@ test('protocol 2 projection preserves the original result and omits new detail f
 test('Tin Can launch alternatives and namespaced text extensions stay on the first activity', () => {
   const result = parsePackage(new Map([['tincan.xml', `
     <tincan xmlns:e="https://elearnkit.dev/ns/tincan"><activities>
-      <activity id="a"><name>Maps</name><launch>a.html</launch><launch lang="fr">fr.html</launch>
+      <activity id="a" type="lesson"><name>Maps</name><launch>a.html</launch><launch lang="fr">fr.html</launch>
         <e:extensions>
           <extension key="other">ignore</extension>
           <e:extension key="https://example.org/topic"> Maps &amp; routes </e:extension>

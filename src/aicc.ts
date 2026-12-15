@@ -129,10 +129,11 @@ export function parseAicc(files: ReadonlyMap<string, string>): ParseResult | und
       unitIds.push(unit.system_id);
     }
     const description = descriptors.find(row => row.system_id === launchUnit.system_id)?.description;
+    const knownUnits = new Set(unitIds);
     const prerequisites: AiccPrerequisite[] = [];
     for (const row of structure) {
       if (!row.prerequisites) continue;
-      if (!row.member) return failure('PARSE');
+      if (!knownUnits.has(row.member)) return failure('PARSE');
       const rule = prerequisite(row.member, row.prerequisites);
       if (!rule) return failure('PARSE');
       prerequisites.push(rule);

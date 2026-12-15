@@ -69,3 +69,9 @@ test('multiline course description fills a missing launch descriptor and ends at
   files.set('demo.des', 'system_id,description\nTWO,Second');
   assert.equal(parsePackage(files).description, 'First.\n\nA=B.');
 });
+
+test('prerequisite owners must reference an existing AICC unit', () => {
+  const files = course();
+  files.set('DEMO.cst', files.get('DEMO.cst') + '\nsection,MISSING,ONE');
+  assert.equal(parsePackage(files).error, 'PARSE');
+});
