@@ -40,6 +40,7 @@ export function readTable(text: string, preserveLineBreaks = false, preserveHead
         field += '"';
         i++;
       } else {
+        if (quoted && !/[,\r\n]/.test(source[i + 1])) return undefined;
         quoted = !quoted;
       }
     } else if (!quoted && (ch === ',' || ch === '\n')) {

@@ -75,3 +75,9 @@ test('prerequisite owners must reference an existing AICC unit', () => {
   files.set('DEMO.cst', files.get('DEMO.cst') + '\nsection,MISSING,ONE');
   assert.equal(parsePackage(files).error, 'PARSE');
 });
+
+test('reject trailing text after a closing CSV quote in optional tables', () => {
+  const files = course();
+  files.set('demo.pre', 'source,target\nONE,"TWO"x\n');
+  assert.equal(parsePackage(files).error, 'PARSE');
+});

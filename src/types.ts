@@ -28,6 +28,7 @@ export interface CompletionThreshold {
 }
 
 export type Scorm2004Edition =
+  | 'SCORM_2004'
   | 'SCORM_2004_2ND_EDITION'
   | 'SCORM_2004_3RD_EDITION'
   | 'SCORM_2004_4TH_EDITION';

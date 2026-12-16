@@ -74,6 +74,7 @@ function threshold(node: Element): CompletionThreshold {
 }
 
 function edition2004(version: string): Scorm2004Edition {
+  if (version.startsWith('1.2')) return 'SCORM_2004';
   if (/4th/i.test(version)) return 'SCORM_2004_4TH_EDITION';
   if (/3rd/i.test(version)) return 'SCORM_2004_3RD_EDITION';
   return 'SCORM_2004_2ND_EDITION';
@@ -87,7 +88,7 @@ function isSco(resource: Element): boolean {
 function firstLaunch(org: Element, resources: Map<string, Element>): string | undefined {
   const items = org.all('item');
   for (const item of items) {
-    const ref = item.attr.identifierref?.trim();
+    const ref = item.attr.identifierref;
     const href = ref && resources.get(ref)?.attr.href;
     if (href?.trim()) return href.trim();
   }
@@ -173,7 +174,10 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
     .map(org => org.child('metadata'))
     .find(meta => meta?.value('schema').toUpperCase() === 'ADL SCORM' &&
       /^(1\.2|2004|(?:CAM\s+)?1\.3)\b/i.test(meta.value('schemaversion')));
-  const schema = metadata?.value('schemaversion') || nested?.value('schemaversion') || '';
+  const versions = metadata?.children.filter(n => n.name.toLowerCase() === 'schemaversion');
+  const namespace2004 = root?.declaredNamespaces.some(uri => /adlcp_v1p[23]$/.test(uri));
+  const schema = metadata?.value('schemaversion') || nested?.value('schemaversion') ||
+    (versions?.length ? (namespace2004 ? '2004' : '1.2') : '');
   const legacy = /^1\.2\b/.test(schema);
   // The v1p2 namespace identifies second edition. v1p3 alone cannot distinguish third and fourth.
   const secondEdition = !schema &&
@@ -186,21 +190,33 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
     return failure('PARSE');
   }
   if (!root.attr.identifier?.trim()) return failure('PARSE');
+  // SCORM 1.2 matches authored IDs exactly. Only 2004 collapses edge whitespace.
+  if (!legacy) {
+    for (const tag of ['organizations', 'organization', 'item', 'resource']) {
+      for (const node of root.descendants(tag)) {
+        for (const key of ['identifier', 'identifierref', 'default']) {
+          if (Object.hasOwn(node.attr, key)) node.attr[key] = node.attr[key].trim();
+        }
+      }
+    }
+  }
   const prefix = legacy ? 'SCORM12' : 'SCORM2004';
   const errors: string[] = [];
   const warnings: string[] = [];
-  const location = lomPath(metadata?.value('location'));
+  const location = lomPath(metadata?.child('location')?.text);
   let lom = metadata?.child('lom');
   if (location && files.has(location)) {
     lom = externalXml(files.get(location)!);
     if (!lom) return failure('PARSE');
   }
   if (!validPackageScores(root, files, location, lom)) return failure('PARSE');
+  const courseDuration = lom?.child('technical')?.child('duration')?.value('duration');
+  if (courseDuration?.startsWith('-') && (courseDuration.includes(':') || /^-P/i.test(courseDuration))) return failure('PARSE');
   const general = lom?.child('general');
   const organizations = root.child('organizations');
   const orgs = organizations?.all('organization') ?? [];
-  const defaultId = organizations?.attr.default?.trim();
-  const requested = orgs.find(org => org.attr.identifier?.trim() === defaultId);
+  const defaultId = organizations?.attr.default;
+  const requested = orgs.find(org => org.attr.identifier === defaultId);
   if (defaultId && !requested) errors.push(prefix + '_INVALID_DEFAULT_ORG');
   const org = requested ?? orgs[0];
   if (!legacy && defaultId && org && !org.attr.identifier?.trim()) return failure('PARSE');
@@ -212,7 +228,7 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
     const kind = resource.attr.scormtype ?? resource.attr.scormType;
     if (kind && kind !== 'asset' && kind !== 'sco') return failure('PARSE');
   }
-  const byId = new Map(resources.map(res => [res.attr.identifier?.trim(), res]));
+  const byId = new Map(resources.map(res => [res.attr.identifier, res]));
   const launchUrl = org && firstLaunch(org, byId);
   if (!launchUrl) return failure('PARSE', [manifestFile, prefix + '_MISSING_LAUNCH_URL']);
 
@@ -220,7 +236,7 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   const seen = new Set<string>();
   const duplicates = new Set<string>();
   function recordId(node: Element): void {
-    const id = node.attr.identifier?.trim();
+    const id = node.attr.identifier;
     if (!id) return;
     if (seen.has(id)) duplicates.add(id);
     seen.add(id);
@@ -229,7 +245,7 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   const referenced = new Set<string>();
   for (const organization of orgs) {
     for (const item of organization.descendants('item')) {
-      const ref = item.attr.identifierref?.trim();
+      const ref = item.attr.identifierref;
       if (!ref) continue;
       referenced.add(ref);
       if (!byId.has(ref)) errors.push(prefix + '_MISSING_RESOURCE_REF');
@@ -237,7 +253,7 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   }
   for (const _ of duplicates) errors.push('DUPLICATE_IDENTIFIER');
   for (const resource of resources) {
-    if (!referenced.has(resource.attr.identifier?.trim())) warnings.push('ORPHANED_RESOURCE');
+    if (!referenced.has(resource.attr.identifier)) warnings.push('ORPHANED_RESOURCE');
     if (isSco(resource) && !resource.attr.href?.trim()) errors.push(prefix + '_MISSING_LAUNCH_URL');
   }
 
@@ -251,10 +267,10 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   const scoCount = resources.filter(isSco).length;
   let scoItems = 0;
   for (const item of org.descendants('item')) {
-    const ref = item.attr.identifierref?.trim();
+    const ref = item.attr.identifierref;
     const resource = ref && byId.get(ref);
     if (resource && isSco(resource)) scoItems++;
-    const identifier = item.attr.identifier?.trim();
+    const identifier = item.attr.identifier;
     if (!identifier) continue;
     if (legacy) {
       const limit = item.value('maxtimeallowed');
@@ -286,7 +302,7 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
     manifestFile, identifier: root.attr.identifier, title, launchUrl,
     description: localized(general?.child('description')) || null,
     version: root.attr.version ?? null,
-    durationSeconds: seconds(lom?.child('technical')?.child('duration')?.value('duration')),
+    durationSeconds: seconds(courseDuration),
     xapiEnabled: files.has('xAPI.js') || files.has('sendStatement.js'),
     multipleLaunchableUnits: (legacy ? scoCount : scoItems) > 1,
     ...diagnostics(manifestFile, errors, warnings),
@@ -300,7 +316,7 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
     },
   };
   return {
-    ...common, moduleType: 'SCORM_2004', edition: edition2004(schema),
+    ...common, moduleType: 'SCORM_2004', edition: edition2004(versions?.at(-1)?.text.trim() || schema),
     details: {
       ...(primaryObjectives.size && { primaryObjectives: Object.fromEntries(primaryObjectives) }),
       ...(rollupActions.size && { rollupActions: Object.fromEntries(rollupActions) }),
