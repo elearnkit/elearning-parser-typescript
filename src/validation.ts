@@ -68,7 +68,7 @@ export function scormIssues(root: Element, legacy: boolean): ReturnType<typeof i
   const orgs = root.child('organizations')?.all('organization') ?? [];
   const resources = root.child('resources')?.all('resource') ?? [];
   const id = (value: string) => (legacy ? value : value?.trim());
-  const references = new Set([...root.descendants('item')].map((i) => id(i.attr.identifierref)));
+  const references = new Set(orgs.flatMap(org => [...org.descendants('item')].map(i => id(i.attr.identifierref))));
   const identifiers = new Set(resources.map((r) => id(r.attr.identifier)));
   const issues = [];
   const paths = new Map<string, string[]>();

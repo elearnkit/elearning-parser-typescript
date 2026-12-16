@@ -1,3 +1,4 @@
+import { elements } from './elements.ts';
 import { SaxesParser } from 'saxes';
 
 /** XML decimal values cannot use JavaScript hexadecimal literals or nonfinite numbers. */
@@ -11,7 +12,7 @@ export function decimal(value?: string): number | undefined {
 export class Element {
   text = '';
   children: Element[] = [];
-  readonly name: string;
+  name: string;
   readonly attr: Record<string, string>;
 
   constructor(
@@ -42,6 +43,34 @@ export class Element {
   }
 }
 
+// A change of spelling starts a new group for a bound collection.
+// Apply after XML parsing so mismatched start and end tags remain invalid.
+function normalize(node: Element): void {
+  if (!Object.hasOwn(elements, node.name)) return;
+  const names = elements[node.name];
+  const last = new Map<string, string | null>();
+  const kept: Element[] = [];
+  for (let i = node.children.length - 1; i >= 0; i--) {
+    const child = node.children[i];
+    const raw = child.name;
+    const key = raw.toLowerCase();
+    if (/^[a-zA-Z]+$/.test(raw) && Object.hasOwn(names, key)) {
+      const name = names[key];
+      if (node.name !== 'activities') {
+        if (last.has(name) && last.get(name) !== raw) {
+          last.set(name, null);
+          continue;
+        }
+        last.set(name, raw);
+      }
+      child.name = name;
+      normalize(child);
+    }
+    kept.push(child);
+  }
+  node.children = kept.reverse();
+}
+
 /** Strict well-formedness, no external document loading or custom DTDs. */
 export function xml(source: string): Element | undefined {
   const parser = new SaxesParser({ xmlns: true });
@@ -52,7 +81,7 @@ export function xml(source: string): Element | undefined {
   parser.on('opentag', tag => {
     if (stack.length >= 128) throw new Error('Too many levels');
     // Preserve foreign names in cmi5 so extensions cannot replace core elements or attributes.
-    if (!root && tag.local === 'courseStructure') cmi5Namespace = tag.uri;
+    if (!root && tag.local.toLowerCase() === 'coursestructure') cmi5Namespace = tag.uri;
     const name = cmi5Namespace !== undefined && tag.uri !== cmi5Namespace
       ? '{' + tag.uri + '}' + tag.local : tag.local;
     const attributes = Object.values(tag.attributes).filter(a => a.prefix !== 'xmlns' && a.name !== 'xmlns');
@@ -75,6 +104,11 @@ export function xml(source: string): Element | undefined {
   parser.on('closetag', () => stack.pop());
   try {
     parser.write(source).close();
+    if (root) {
+      const key = root.name.toLowerCase();
+      if (/^[a-zA-Z]+$/.test(root.name) && Object.hasOwn(elements[''], key)) root.name = elements[''][key];
+      normalize(root);
+    }
     return root;
   } catch {
     return undefined;

@@ -109,7 +109,11 @@ export class ManifestReader {
       if (source === 'metadataschema' && children.has('metadatascheme')) source = 'metadatascheme';
       if (kind === 'time' && source === 'duration' && children.has('datetime')) source = 'datetime';
       if (source === 'appearance' && children.has('appearence')) source = 'appearence';
-      const nodes = children.get(source);
+      let nodes = children.get(source);
+      if (kind === 'objectives' || kind === 'objective') {
+        nodes = nodes?.filter(child => child.name === name);
+        if (!nodes?.length) nodes = undefined;
+      }
       const child = nodes?.at(-1);
       const raw = source === '#' ? node.text || undefined : (child?.text ?? attributes.get(source));
       const field =
