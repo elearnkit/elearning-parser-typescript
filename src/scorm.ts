@@ -211,7 +211,7 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   }
   if (!validPackageScores(root, files, location, lom)) return failure('PARSE');
   const courseDuration = lom?.child('technical')?.child('duration')?.value('duration');
-  if (courseDuration?.startsWith('-') && courseDuration.includes(':')) return failure('PARSE');
+  if (courseDuration?.startsWith('-') && (courseDuration.includes(':') || /^-P/i.test(courseDuration))) return failure('PARSE');
   const general = lom?.child('general');
   const organizations = root.child('organizations');
   const orgs = organizations?.all('organization') ?? [];

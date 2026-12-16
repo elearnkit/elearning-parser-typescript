@@ -3,7 +3,7 @@
 ## 0.4.1 (2026-12-16)
 
 - Match Java XML spelling, repeated siblings and malformed CSV handling.
-- Preserve SCORM 1.2 identifiers and reject negative course durations.
+- Preserve SCORM 1.2 identifiers and reject leading minus signs on ISO and colon-form LOM durations.
 - Check full JSON and summaries for 378 packages across five runtimes.
 
 ## 0.4.0 (2026-12-15)

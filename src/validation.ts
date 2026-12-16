@@ -73,7 +73,7 @@ export function scormIssues(root: Element, legacy: boolean): ReturnType<typeof i
   const issues = [];
   const paths = new Map<string, string[]>();
   function record(node: Element, path: string) {
-    const key = id(node.attr.identifier);
+    const key = node === root ? node.attr.identifier : id(node.attr.identifier);
     if (!key) return;
     if (!paths.has(key)) paths.set(key, []);
     paths.get(key)!.push(path);
