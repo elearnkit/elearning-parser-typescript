@@ -1,9 +1,7 @@
-import { BlobReader, Uint8ArrayReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js';
+import { BlobReader, Uint8ArrayReader } from '@zip.js/zip.js';
 import { parsePackage, parsePackageJson } from './core.ts';
-import { readEntries, type PackageEntry } from './entries.ts';
+import { readArchive } from './archive.ts';
 import { failure, type ParseResult } from './types.ts';
-
-const MAX_METADATA_BYTES = 16 * 1024 * 1024;
 
 /** Inspect a browser File, Blob, ArrayBuffer, Uint8Array or Node Buffer entirely locally. */
 async function archive(input: Blob | Uint8Array | ArrayBuffer) {
@@ -11,37 +9,7 @@ async function archive(input: Blob | Uint8Array | ArrayBuffer) {
     input instanceof Blob
       ? new BlobReader(input)
       : new Uint8ArrayReader(input instanceof Uint8Array ? input : new Uint8Array(input));
-  const reader = new ZipReader(source, { useWebWorkers: false, checkSignature: true });
-  let folder: string | undefined;
-  async function* entries(): AsyncGenerator<PackageEntry> {
-    const decoder = new TextDecoder();
-    for await (const entry of reader.getEntriesGenerator()) {
-      if (entry.directory) continue;
-      const part = entry.filename.split('/')[0];
-      if (folder === undefined) folder = part === '.' || part === '..' ? '' : part;
-      if (!entry.filename.startsWith(folder + '/')) folder = '';
-      yield {
-        name: entry.filename,
-        size: entry.uncompressedSize,
-        read: async () => decoder.decode(await entry.getData(new Uint8ArrayWriter())),
-      };
-    }
-  }
-
-  let files: Map<string, string> | undefined;
-  try {
-    files = await readEntries(entries(), MAX_METADATA_BYTES);
-  } catch {
-    return undefined;
-  } finally {
-    await reader.close();
-  }
-  if (!files) return undefined;
-  if (!folder) return { files, base: '' };
-  return {
-    files: new Map([...files].map(([k, v]) => [k.slice(folder!.length + 1), v])),
-    base: folder,
-  };
+  return readArchive(source);
 }
 
 /** Parse a local ZIP, including a File from a browser file input. */

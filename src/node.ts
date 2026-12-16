@@ -1,5 +1,7 @@
+import { readArchive } from './archive.ts';
+import { FileReader } from './file-reader.ts';
 import { openAsBlob } from 'node:fs';
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { open, readdir, readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parsePackage, parsePackageJson } from './core.ts';
 import { readEntries, type PackageEntry } from './entries.ts';
@@ -14,16 +16,34 @@ async function* entries(root: string, prefix = ''): AsyncGenerator<PackageEntry>
   }
 }
 
+// Deno's openAsBlob reads the entire file even for a small slice.
+async function readFileArchive(path: string) {
+  const file = await open(path, 'r');
+  try {
+    return await readArchive(new FileReader(file, (await file.stat()).size));
+  } finally {
+    await file.close();
+  }
+}
+
 /** Parse a local ZIP or directory. Filesystem errors reject the promise. */
 export async function parsePath(path: string): Promise<ParseResult> {
-  if (!(await stat(path)).isDirectory()) return parseZip(await openAsBlob(path));
+  if (!(await stat(path)).isDirectory()) {
+    if (!('Deno' in globalThis)) return parseZip(await openAsBlob(path));
+    const data = await readFileArchive(path);
+    return data ? parsePackage(data.files) : failure('PARSE');
+  }
   const files = await readEntries(entries(path));
   return files ? parsePackage(files) : failure('PARSE');
 }
 
 /** Parse a local ZIP or directory. Filesystem errors reject the promise. */
 export async function parsePathJson(path: string): Promise<string> {
-  if (!(await stat(path)).isDirectory()) return parseZipJson(await openAsBlob(path));
+  if (!(await stat(path)).isDirectory()) {
+    if (!('Deno' in globalThis)) return parseZipJson(await openAsBlob(path));
+    const data = await readFileArchive(path);
+    return data ? parsePackageJson(data.files, data.base) : '{"error":"PARSE","validation":null}';
+  }
   const files = await readEntries(entries(path));
   return files ? parsePackageJson(files, resolve(path)) : '{"error":"PARSE","validation":null}';
 }
