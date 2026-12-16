@@ -1,5 +1,10 @@
 import { decimal, type Element } from './xml.ts';
 
+// SCORM limit conditions use only the time part of an ISO period.
+export function limitTime(value: string): string {
+  return value.replace(/^P(?:\d+Y)?(?:\d+M)?(?:\d+W)?(?:\d+D)?(?=T|$)/, 'P');
+}
+
 // Keep authored precision through conversion. Binary rounding changes ties such as 0.12345.
 function parts(raw: string): { digits: string; scale: number } {
   const [mantissa, exp] = raw.trim().replace(/^[+-]/, '').toLowerCase().split('e');

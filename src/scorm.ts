@@ -1,4 +1,4 @@
-import { completionScore, measure, validThreshold } from './measures.ts';
+import { completionScore, limitTime, measure, validThreshold } from './measures.ts';
 import {
   diagnostics, failure, type CompletionThreshold, type ParseResult,
   type Scorm2004Edition, type SequencingLevel,
@@ -31,7 +31,7 @@ function sequencing(root: Element, scoCount: number): SequencingLevel {
       switch (node.name) {
         case 'limitConditions':
           if (Number(a.attemptLimit) > 0 || a.beginTimeLimit || a.endTimeLimit ||
-              Object.values(a).some(value => seconds(value) > 0)) return 'FULL';
+              Object.values(a).some(value => seconds(limitTime(value)) > 0)) return 'FULL';
           break;
         case 'controlMode':
           if (!flag(a.choice, true) || !flag(a.choiceExit, true) || flag(a.forwardOnly) ||

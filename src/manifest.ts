@@ -1,4 +1,4 @@
-import { completionScore, measure, weight } from './measures.ts';
+import { completionScore, limitTime, measure, weight } from './measures.ts';
 import { models } from './bindings.ts';
 import { decimal, externalXml, type Element } from './xml.ts';
 import { Decimal, floating } from './wire.ts';
@@ -131,7 +131,10 @@ export class ManifestReader {
         if (n !== undefined) value = field === 'float' ? floating(n) : n;
         else if (field === 'float' && typeof fallback === 'number') value = floating(fallback);
       } else if (field === 'duration') {
-        if (raw !== undefined || kind === 'time') value = duration(raw ?? '') ?? new Decimal('0.0');
+        if (raw !== undefined || kind === 'time') {
+          const text = kind === 'limits' ? limitTime(raw ?? '') : raw ?? '';
+          value = duration(text) ?? new Decimal('0.0');
+        }
       } else if (child) value = this.read(child, field);
       if (typeof value === 'string') {
         if (key === 'measureThreshold') {
