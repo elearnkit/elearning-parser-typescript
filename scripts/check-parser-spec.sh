@@ -17,6 +17,9 @@ python3 "$spec/runner/run.py" -- ./scripts/parser-adapter.sh
 # The central matrix only installs Node. Library CI also verifies every portable target.
 if [[ "${PARSER_ALL_RUNTIMES:-}" == 1 ]]; then
   unset PARSER_REPORT
+  # Exercise Deno's positional filesystem reads in addition to the portable byte adapter.
+  PARSER_NAME="TypeScript (Deno filesystem)" python3 "$spec/runner/run.py" -- \
+    deno run --no-lock --allow-read scripts/adapter.mjs
   for target in deno bun browser workerd; do
     case "$target" in
       deno) command=(deno run --no-lock --allow-read) ;;
