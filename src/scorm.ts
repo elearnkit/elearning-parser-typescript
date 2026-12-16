@@ -99,7 +99,7 @@ function firstLaunch(org: Element, resources: Map<string, Element>): string | un
 }
 
 /** Resolve course-relative LOM paths without a filesystem or network lookup. */
-function lomPath(location?: string): string | undefined {
+export function lomPath(location?: string): string | undefined {
   if (!location || location.startsWith('/') || !/\.xml$/i.test(location)) return;
   const parts: string[] = [];
   for (const part of location.split('/')) {
@@ -164,9 +164,8 @@ function localized(node?: Element): string | undefined {
   return node?.children.find(c => c.name === 'string' || c.name === 'langstring')?.text.trim();
 }
 
-export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
-  const manifestFile = 'imsmanifest.xml';
-  const root = xml(files.get(manifestFile)!);
+export function scormHeader(source: string) {
+  const root = xml(source);
   const metadata = root?.child('metadata');
   // Some authoring tools put ADL version metadata on the organization.
   // Use it only for detection. Course-level LOM still comes from the manifest.
@@ -184,8 +183,16 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
     root?.declaredNamespaces.some(uri => uri === 'http://www.adlnet.org/xsd/adlcp_v1p2');
   if (!root || root.name !== 'manifest' ||
       (!legacy && !secondEdition && !/^(2004|(?:CAM\s+)?1\.3)\b/i.test(schema))) {
-    return failure('DETECTION');
+    return undefined;
   }
+  return { root, metadata, legacy, versions, schema };
+}
+
+export function parseScorm(files: ReadonlyMap<string, string>, validate = true): ParseResult {
+  const manifestFile = 'imsmanifest.xml';
+  const header = scormHeader(files.get(manifestFile)!);
+  if (!header) return failure('DETECTION');
+  const { root, metadata, legacy, versions, schema } = header;
   if (!legacy && [...root.descendants('completionThreshold')].some(n => !validThreshold(n))) {
     return failure('PARSE');
   }
@@ -217,7 +224,7 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   const orgs = organizations?.all('organization') ?? [];
   const defaultId = organizations?.attr.default;
   const requested = orgs.find(org => org.attr.identifier === defaultId);
-  if (defaultId && !requested) errors.push(prefix + '_INVALID_DEFAULT_ORG');
+  if (validate && defaultId && !requested) errors.push(prefix + '_INVALID_DEFAULT_ORG');
   const org = requested ?? orgs[0];
   if (!legacy && defaultId && org && !org.attr.identifier?.trim()) return failure('PARSE');
   const title = org?.value('title') || localized(general?.child('title'));
@@ -232,29 +239,31 @@ export function parseScorm(files: ReadonlyMap<string, string>): ParseResult {
   const launchUrl = org && firstLaunch(org, byId);
   if (!launchUrl) return failure('PARSE', [manifestFile, prefix + '_MISSING_LAUNCH_URL']);
 
-  // Diagnostics span the entire manifest. The launch and SCO item count use one organization.
-  const seen = new Set<string>();
-  const duplicates = new Set<string>();
-  function recordId(node: Element): void {
-    const id = node.attr.identifier;
-    if (!id) return;
-    if (seen.has(id)) duplicates.add(id);
-    seen.add(id);
-  }
-  for (const node of [root, ...orgs, ...resources]) recordId(node);
-  const referenced = new Set<string>();
-  for (const organization of orgs) {
-    for (const item of organization.descendants('item')) {
-      const ref = item.attr.identifierref;
-      if (!ref) continue;
-      referenced.add(ref);
-      if (!byId.has(ref)) errors.push(prefix + '_MISSING_RESOURCE_REF');
+  if (validate) {
+    // Diagnostics span the entire manifest. The launch and SCO item count use one organization.
+    const seen = new Set<string>();
+    const duplicates = new Set<string>();
+    function recordId(node: Element): void {
+      const id = node.attr.identifier;
+      if (!id) return;
+      if (seen.has(id)) duplicates.add(id);
+      seen.add(id);
     }
-  }
-  for (const _ of duplicates) errors.push('DUPLICATE_IDENTIFIER');
-  for (const resource of resources) {
-    if (!referenced.has(resource.attr.identifier)) warnings.push('ORPHANED_RESOURCE');
-    if (isSco(resource) && !resource.attr.href?.trim()) errors.push(prefix + '_MISSING_LAUNCH_URL');
+    for (const node of [root, ...orgs, ...resources]) recordId(node);
+    const referenced = new Set<string>();
+    for (const organization of orgs) {
+      for (const item of organization.descendants('item')) {
+        const ref = item.attr.identifierref;
+        if (!ref) continue;
+        referenced.add(ref);
+        if (!byId.has(ref)) errors.push(prefix + '_MISSING_RESOURCE_REF');
+      }
+    }
+    for (const _ of duplicates) errors.push('DUPLICATE_IDENTIFIER');
+    for (const resource of resources) {
+      if (!referenced.has(resource.attr.identifier)) warnings.push('ORPHANED_RESOURCE');
+      if (isSco(resource) && !resource.attr.href?.trim()) errors.push(prefix + '_MISSING_LAUNCH_URL');
+    }
   }
 
   const scores = new Map<string, number>();

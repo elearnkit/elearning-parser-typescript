@@ -1,2 +1,2 @@
 export * from './summary.ts';
-export { parsePackageJson } from './full.ts';
+export { parsePackageJson, parseOnlyJson, validatePackageJson } from './full.ts';

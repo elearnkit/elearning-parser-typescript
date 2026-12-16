@@ -1,4 +1,4 @@
-import { parsePackage } from './summary.ts';
+import { parsePackage, type ParserOptions } from './summary.ts';
 import { aicc } from './full-aicc.ts';
 import { ManifestReader, type Fields } from './manifest.ts';
 import type { ModuleMetadata } from './types.ts';
@@ -281,8 +281,24 @@ function scorm(reader: ManifestReader, root: Element, summary: ModuleMetadata): 
 }
 
 /** Serialize complete metadata and validation, preserving numeric scale and field order. */
-export function parsePackageJson(files: ReadonlyMap<string, string>, base = ''): string {
-  const summary = parsePackage(files);
+export function parsePackageJson(files: ReadonlyMap<string, string>, base = '',
+                                 options: ParserOptions = {}): string {
+  return render(files, base, options, 'full');
+}
+
+export function parseOnlyJson(files: ReadonlyMap<string, string>, base = '',
+                              options: ParserOptions = {}): string {
+  return render(files, base, options, 'metadata');
+}
+
+export function validatePackageJson(files: ReadonlyMap<string, string>, base = '',
+                                    options: ParserOptions = {}): string {
+  return render(files, base, options, 'validation');
+}
+
+export function render(files: ReadonlyMap<string, string>, base: string, options: ParserOptions,
+                       mode: 'full' | 'metadata' | 'validation', size = -1): string {
+  const summary = parsePackage(files, options, false);
   if ('error' in summary) return encode(fatal(summary, base));
   let fields: Fields;
   let issues: ReturnType<typeof scormIssues> = [];
@@ -292,7 +308,7 @@ export function parsePackageJson(files: ReadonlyMap<string, string>, base = ''):
     const reader = new ManifestReader(files);
     if (summary.moduleType.startsWith('SCORM')) {
       fields = scorm(reader, root, summary);
-      issues = scormIssues(root, summary.moduleType === 'SCORM_12');
+      if (mode !== 'metadata') issues = scormIssues(root, summary.moduleType === 'SCORM_12');
     } else fields = activities(reader, root, summary);
   }
   const metadata = {
@@ -301,8 +317,10 @@ export function parsePackageJson(files: ReadonlyMap<string, string>, base = ''):
     moduleEditionType: summary.edition,
     manifestFile: summary.manifestFile,
     xapiEnabled: summary.xapiEnabled,
-    sizeOnDisk: -1,
+    sizeOnDisk: summary.moduleType.startsWith('SCORM') ? size : -1,
   };
+  if (mode === 'metadata') return encode(metadata);
   const result = validation(issues);
+  if (mode === 'validation') return encode(result);
   return encode({ metadata, valid: result.valid, validation: result });
 }
