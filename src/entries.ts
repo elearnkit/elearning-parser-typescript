@@ -47,8 +47,12 @@ export async function readEntries(
     if (!await load('imsmanifest.xml')) return;
     const root = xml(files.get('imsmanifest.xml')!);
     for (const meta of root?.descendants('metadata') ?? []) {
-      for (const child of meta.children) {
-        if (child.name.toLowerCase() !== 'location') continue;
+      // The full binding uses the last child or the attribute without trimming.
+      const children = meta.children.filter(c => c.name.toLowerCase() === 'location');
+      const exact = children.at(-1)?.text ??
+        Object.entries(meta.attr).filter(([key]) => key.toLowerCase() === 'location').at(-1)?.[1];
+      if (exact && /\.xml$/i.test(exact) && !await load(exact)) return;
+      for (const child of children) {
         const path = lomPath(child.text.trim());
         if (path && !await load(path)) return;
       }
@@ -58,7 +62,7 @@ export async function readEntries(
   } else {
     const names = new Map(Array.from(readers.keys(), p => [p.toLowerCase(), p]));
     for (const key of names.keys()) {
-      if (!key.endsWith('.crs')) continue;
+      if (key.includes('/') || !key.endsWith('.crs')) continue;
       const stem = key.slice(0, -4);
       if (!['.au', '.des', '.cst'].every(ext => names.has(stem + ext))) continue;
       for (const ext of ['.crs', '.au', '.des', '.cst', '.ort', '.pre']) {

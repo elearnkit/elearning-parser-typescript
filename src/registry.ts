@@ -1,3 +1,4 @@
+import { manifestLimit } from './limits.ts';
 import { detectModuleType, type ParserOptions } from './core.ts';
 import { decode, parseRemoteJson, type FileAccess } from './remote.ts';
 
@@ -16,27 +17,35 @@ export class DetectionError extends Error {}
 /** Snapshot one listing and share the SCORM manifest between detection and parsing. */
 class Package implements FileAccess {
   readonly root: string;
-  private names?: string[];
+  private names?: Promise<string[]>;
+  private readonly limit: number;
   private manifest?: string;
   private edition?: string;
   selected?: string;
 
-  constructor(private source: FileAccess, private options: ParserOptions) {
+  constructor(private source: FileAccess, options: ParserOptions) {
+    this.limit = Math.min(manifestLimit(options.maxManifestSize) ?? Infinity, 16 * 1024 * 1024);
     this.root = source.root;
+  }
+
+  private async snapshot(): Promise<string[]> {
+    const names: string[] = [];
+    for await (const path of await this.source.listFiles('')) names.push(path);
+    return names;
   }
 
   async listFiles(directory: string) {
     if (directory) return this.source.listFiles(directory);
-    if (!this.names) {
-      const names: string[] = [];
-      for await (const name of await this.source.listFiles('')) names.push(name);
-      this.names = names;
-    }
+    this.names ??= this.snapshot().catch(error => {
+      this.names = undefined;
+      throw error;
+    });
+    const names = await this.names;
     const kind = this.selected;
-    if (!kind || kind.startsWith('SCORM')) return [...this.names];
-    if (kind === 'AICC') return this.names.filter(p => !/\.xml$/i.test(p));
+    if (!kind || kind.startsWith('SCORM')) return [...names];
+    if (kind === 'AICC') return names.filter(p => !/\.xml$/i.test(p));
     const target = kind === 'CMI5' ? 'cmi5.xml' : 'tincan.xml';
-    return this.names.filter(p => [target, 'xAPI.js', 'sendStatement.js'].includes(p));
+    return names.filter(p => [target, 'xAPI.js', 'sendStatement.js'].includes(p));
   }
 
   open(path: string) {
@@ -52,7 +61,7 @@ class Package implements FileAccess {
     const name = 'imsmanifest.xml';
     for await (const path of await this.listFiles('')) {
       if (path !== name) continue;
-      const limit = Math.min(this.options.maxManifestSize ?? Infinity, 16 * 1024 * 1024);
+      const limit = this.limit;
       const text = await decode(await this.source.open(name), limit);
       if (text === undefined || new TextEncoder().encode(text).byteLength > limit) {
         throw new DetectionError('Manifest exceeds the configured limit');
@@ -85,7 +94,7 @@ export class ParserRegistry {
       (access instanceof Package ? access : new Package(access, {})).scorm());
     this.registerDetector('cmi5', 90, async a => (await names(a)).has('cmi5.xml') ? 'CMI5' : undefined);
     this.registerDetector('AICC', 80, async a => {
-      const paths = [...await names(a)];
+      const paths = [...await names(a)].filter(p => !p.includes('/'));
       return paths.some(p => /\.crs$/i.test(p)) && paths.some(p => /\.au$/i.test(p)) ? 'AICC' : undefined;
     });
     this.registerDetector('Tin Can', 40, async a => (await names(a)).has('tincan.xml') ? 'XAPI' : undefined);
@@ -123,7 +132,7 @@ export class ParserRegistry {
     throw new DetectionError('No detector matched the package');
   }
 
-  detect(access: FileAccess, options: ParserOptions = {}): Promise<string> {
+  async detect(access: FileAccess, options: ParserOptions = {}): Promise<string> {
     return this.select(new Package(access, options));
   }
 

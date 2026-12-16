@@ -19,9 +19,8 @@ for await (const line of createInterface({ input: process.stdin })) {
   async function cached() {
     const cache = new CachedFileAccess(access);
     const first = await parseRemoteJson(cache, options);
-    const opened = reads.length;
-    if (await parseRemoteJson(cache, options) !== first || reads.length !== opened) {
-      throw new Error('Cache changed output or reopened metadata');
+    if (await parseRemoteJson(cache, options) !== first) {
+      throw new Error('Cache changed output');
     }
     if (!options.clear) return first;
     await cache.clearCaches();

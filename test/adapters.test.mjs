@@ -177,3 +177,51 @@ test('cache skips failed, partial and oversized bodies and preserves negative hi
   await new Response(pending).text();
   assert.equal(cache.statistics.entries, 0);
 });
+
+test('concurrent detectors share one complete root listing and retry failures', async () => {
+  let calls = 0;
+  const iterator = (async function* () { yield 'first'; yield 'cmi5.xml'; })();
+  const provider = { root: '', listFiles() {
+    if (++calls === 1) throw new Error('retry');
+    return iterator;
+  }};
+  const registry = new root.ParserRegistry();
+  registry.registerDetector('parallel', 110, async files => {
+    await assert.rejects(files.listFiles(''), /retry/);
+    const expected = ['first', 'cmi5.xml'];
+    assert.deepEqual(await Promise.all([files.listFiles(''), files.listFiles('')]), [expected, expected]);
+  });
+  assert.equal(await registry.detect(provider), 'CMI5');
+  assert.equal(calls, 2);
+});
+
+test('registry rejects invalid limits before storage I/O', async () => {
+  const registry = new root.ParserRegistry();
+  const access = { root: '', listFiles() { assert.fail('unexpected listing'); } };
+  for (const maxManifestSize of [NaN, Infinity, -1, 1.2, Number.MAX_SAFE_INTEGER + 1]) {
+    await assert.rejects(registry.detect(access, { maxManifestSize }), RangeError);
+    await assert.rejects(registry.parseJson(access, { maxManifestSize }), RangeError);
+  }
+});
+
+test('standalone detection keeps exact XML keys and ignores nested AICC', () => {
+  assert.equal(root.detectModuleType(new Map(course).set('IMSMANIFEST.XML', '<broken')), 'SCORM_12');
+  for (const key of ['IMSManifest.xml', 'CMI5.XML', 'TinCan.xml']) {
+    assert.equal(root.detectModuleType(new Map([[key, manifest]])), undefined);
+  }
+  assert.equal(root.detectModuleType(new Map([['sub/x.au',''],['sub/x.crs',''],['tincan.xml','']])), 'XAPI');
+});
+
+test('storage loads exact external metadata attributes and child paths', async () => {
+  for (const path of ['notes.xml', ' notes.xml']) {
+    for (const useAttribute of [false, true]) {
+      const xml = manifest.replace('<metadata>', useAttribute ? `<metadata location="${path}">` : '<metadata>')
+        .replace('<adlcp:location>metadata/lesson.xml</adlcp:location>',
+          useAttribute ? '' : `<adlcp:location>${path}</adlcp:location>`);
+      const files = new Map([['imsmanifest.xml', xml], [path, course.get('metadata/lesson.xml')]]);
+      const expected = root.parsePackageJson(files);
+      assert.match(expected, /Identify a sparrow/);
+      assert.equal(await root.parseRemoteJson({ list: () => files.keys(), read: p => files.get(p) }), expected);
+    }
+  }
+});

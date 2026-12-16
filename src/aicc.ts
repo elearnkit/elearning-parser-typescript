@@ -109,7 +109,7 @@ export function parseAicc(files: ReadonlyMap<string, string>): ParseResult | und
   const entries = new Map<string, string>();
   for (const name of files.keys()) entries.set(name.toLowerCase(), name);
   for (const [name, manifestFile] of entries) {
-    if (!name.endsWith('.crs')) continue;
+    if (name.includes('/') || !name.endsWith('.crs')) continue;
     const stem = name.slice(0, -4);
     const au = entries.get(stem + '.au');
     const des = entries.get(stem + '.des');

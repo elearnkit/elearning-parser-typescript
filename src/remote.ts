@@ -1,3 +1,4 @@
+import { manifestLimit } from './limits.ts';
 import { parsePackage, type ParserOptions } from './core.ts';
 import { render } from './full.ts';
 import { readEntries, type PackageEntry } from './entries.ts';
@@ -91,10 +92,7 @@ export async function parseRemoteZip(response: Response): Promise<ParseResult> {
 /** Inspect unpacked storage without a provider SDK. Listing and read failures propagate. */
 export async function parseRemoteJson(storage: PackageStorage | FileAccess,
                                       options: ParserOptions = {}): Promise<string> {
-  const limit = options.maxManifestSize;
-  if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 0)) {
-    throw new RangeError('maxManifestSize must be a nonnegative byte count');
-  }
+  const limit = manifestLimit(options.maxManifestSize);
   const files = await readEntries(entries(storage), undefined, undefined, limit);
   if (!files) return '{"error":"PARSE","validation":null}';
   let size = -1;
