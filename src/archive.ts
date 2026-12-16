@@ -26,16 +26,12 @@ export async function readArchive(source: Reader<unknown>): Promise<{
 
   let files: Map<string, string> | undefined;
   try {
-    files = await readEntries(entries(), MAX_METADATA_BYTES);
+    files = await readEntries(entries(), MAX_METADATA_BYTES, () => folder ? folder + '/' : '');
   } catch {
     return undefined;
   } finally {
     await reader.close();
   }
   if (!files) return undefined;
-  if (!folder) return { files, base: '' };
-  return {
-    files: new Map([...files].map(([k, v]) => [k.slice(folder!.length + 1), v])),
-    base: folder,
-  };
+  return { files, base: folder ?? '' };
 }

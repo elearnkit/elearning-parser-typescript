@@ -13,6 +13,13 @@ if [[ -f "$spec/bindings/generate.py" ]]; then
   python3 "$spec/bindings/generate.py" typescript | diff -u src/bindings.ts -
 fi
 npm run build
+if [[ -f "$spec/runner/capabilities.py" ]]; then
+  python3 "$spec/runner/capabilities.py" node scripts/capability-adapter.mjs
+fi
+# Older spec revisions predate the storage profile.
+if [[ -f "$spec/runner/storage.py" ]]; then
+  python3 "$spec/runner/storage.py" node scripts/storage-adapter.mjs
+fi
 python3 "$spec/runner/run.py" -- ./scripts/parser-adapter.sh
 # The central matrix only installs Node. Library CI also verifies every portable target.
 if [[ "${PARSER_ALL_RUNTIMES:-}" == 1 ]]; then

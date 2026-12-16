@@ -216,6 +216,12 @@ Here `storage` is your application's client. Listings can be synchronous or
 asynchronous iterables. Reads can return text, bytes, an ArrayBuffer or a Blob.
 Listing and read failures reject the promise, as do unsuccessful HTTP responses.
 
+Alternatively, pass a `FileAccess` object to `parseRemote` or `parseRemoteJson`.
+Supply `root`, recursive `listFiles(directory)`, `fileExists(path)` and `open(path)`.
+Each open can return a fresh `ReadableStream<Uint8Array>`. The parser lists relative
+names and reads selected metadata with a 16 MiB budget. Use `fullPath` for storage
+keys and `fileExistsBatch` for grouped lookups. See the [recording example](scripts/storage-adapter.mjs).
+
 ## Reading a report
 
 Every result includes `diagnostics`. Each entry contains a stable `code`, an
@@ -304,3 +310,36 @@ the manually approved npm and JSR publishing workflow.
 ## License
 
 [Apache License 2.0](LICENSE)
+
+## Independent parser operations
+
+For a decoded map, use `detectModuleType(files)`, `parseOnlyJson(files)` or
+`validatePackageJson(files)`. The last two return standalone JSON strings and
+preserve the full error response on failure. Pass `ParserOptions` to
+`parsePackageJson(files, '', options)` or `parseRemoteJson(storage, options)`.
+`maxManifestSize` limits XML manifest bytes. Set `calculateModuleSize: true` to
+use a SCORM provider's optional `totalSize()`. Unknown size remains -1.
+
+## Custom detectors, parsers and caching
+
+Create a `ParserRegistry` per application configuration. Higher priorities run
+first. Java's default SCORM detector has priority 100. A detector returns a type
+name or declines with `undefined`. Both callbacks can be asynchronous.
+
+```ts
+import { CachedFileAccess, ParserRegistry } from '@elearnkit/elearning-parser';
+
+const registry = new ParserRegistry();
+const token = registry.registerDetector('Vendor', 110, async files =>
+  await files.fileExists('vendor.json') ? 'VENDOR' : undefined);
+registry.registerParser('VENDOR', (files, options) => parseVendorJson(files, options));
+const cached = new CachedFileAccess(provider);
+const json = await registry.parseJson(cached);
+registry.unregisterDetector(token);
+registry.unregisterParser('VENDOR');
+```
+
+Here `provider` implements `FileAccess` and the application supplies
+`parseVendorJson`. The optional cache holds up to 128 entries and 16 MiB of
+body data by default. Read `cached.statistics` for hits, misses, entries and
+bytes. Call `await cached.clearCaches()` when the package changes.
