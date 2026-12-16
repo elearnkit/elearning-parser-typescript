@@ -16,8 +16,8 @@ export class CachedFileAccess implements FileAccess {
         !Number.isSafeInteger(maxBytes) || maxBytes < 0) throw new RangeError('Invalid cache limits');
   }
 
-  get root() { return this.source.root; }
-  get statistics() {
+  get root(): string { return this.source.root; }
+  get statistics(): { hits: number; misses: number; entries: number; bytes: number } {
     return { hits: this.hits, misses: this.misses, entries: this.entries.size, bytes: this.bytes };
   }
 
@@ -122,8 +122,8 @@ export class CachedFileAccess implements FileAccess {
     }, { highWaterMark: 0 });
   }
 
-  totalSize() { return this.source.totalSize?.(); }
-  prefetchCommonFiles() { return this.source.prefetchCommonFiles?.(); }
+  totalSize(): number | undefined | Promise<number | undefined> { return this.source.totalSize?.(); }
+  prefetchCommonFiles(): void | Promise<void> { return this.source.prefetchCommonFiles?.(); }
   async clearCaches() {
     this.epoch++;
     this.entries.clear();
