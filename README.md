@@ -10,12 +10,12 @@ Both registries expose the same ESM entry points and TypeScript types.
 
 ```sh
 # npm
-npm install @elearnkit/elearning-parser@0.4.1
+npm install @elearnkit/elearning-parser@0.4.2
 ```
 
 ```sh
 # Deno with JSR
-deno add jsr:@elearnkit/elearning-parser@0.4.1
+deno add jsr:@elearnkit/elearning-parser@0.4.2
 ```
 
 With either installation, parse a ZIP obtained by your application.

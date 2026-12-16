@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2 (2026-12-16)
+
+- Use the time component for SCORM sequencing limits (#15)
+
 ## 0.4.1 (2026-12-16)
 
 - Match Java XML spelling, repeated siblings and malformed CSV handling.
