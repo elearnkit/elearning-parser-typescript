@@ -17,8 +17,11 @@ export function detectModuleType(files: ReadonlyMap<string, string>): ModuleType
   if (files.has('tincan.xml')) return 'XAPI';
 }
 
+/** Per-parse settings for manifest limits and package size reporting. */
 export interface ParserOptions {
+  /** Maximum manifest size in bytes. Omit to use the default limits. */
   readonly maxManifestSize?: number;
+  /** Request the total package size from storage when available. */
   readonly calculateModuleSize?: boolean;
 }
 

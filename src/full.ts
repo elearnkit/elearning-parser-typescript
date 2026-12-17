@@ -286,11 +286,13 @@ export function parsePackageJson(files: ReadonlyMap<string, string>, base = '',
   return render(files, base, options, 'full');
 }
 
+/** Serialize metadata alone, retaining the complete response on fatal errors. */
 export function parseOnlyJson(files: ReadonlyMap<string, string>, base = '',
                               options: ParserOptions = {}): string {
   return render(files, base, options, 'metadata');
 }
 
+/** Serialize validation alone, retaining the complete response on fatal errors. */
 export function validatePackageJson(files: ReadonlyMap<string, string>, base = '',
                                     options: ParserOptions = {}): string {
   return render(files, base, options, 'validation');

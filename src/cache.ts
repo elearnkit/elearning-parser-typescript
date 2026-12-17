@@ -10,18 +10,22 @@ export class CachedFileAccess implements FileAccess {
   private misses = 0;
   private epoch = 0;
 
+  /** Wrap a provider with entry and byte limits, defaulting to 128 entries and 16 MiB. */
   constructor(private readonly source: FileAccess, private readonly maxEntries = 128,
               private readonly maxBytes = 16 * 1024 * 1024) {
     if (!Number.isSafeInteger(maxEntries) || maxEntries < 1 ||
         !Number.isSafeInteger(maxBytes) || maxBytes < 0) throw new RangeError('Invalid cache limits');
   }
 
+  /** Storage prefix used to resolve package-relative paths. */
   get root(): string { return this.source.root; }
+  /** Snapshot of cache hits, misses, entry count and stored bytes. */
   get statistics(): { hits: number; misses: number; entries: number; bytes: number } {
     return { hits: this.hits, misses: this.misses, entries: this.entries.size, bytes: this.bytes };
   }
 
-  private lookup(key: string) {
+  /** Promote hits to the most recently used position. */
+  private lookup(key: string): Entry | undefined {
     const item = this.entries.get(key);
     if (item === undefined) this.misses++;
     else {
@@ -32,12 +36,14 @@ export class CachedFileAccess implements FileAccess {
     return item;
   }
 
+  /** Remove an entry and adjust the byte count. */
   private remove(key: string) {
     const value = this.entries.get(key);
     if (value instanceof Uint8Array) this.bytes -= value.byteLength;
     this.entries.delete(key);
   }
 
+  /** Store an entry only if the cache has not been cleared during the read. */
   private put(key: string, item: Entry, epoch: number) {
     if (epoch !== this.epoch) return;
     this.remove(key);
@@ -48,6 +54,7 @@ export class CachedFileAccess implements FileAccess {
     }
   }
 
+  /** Check whether a package-relative file exists. */
   async fileExists(path: string): Promise<boolean> {
     const key = 'exists:' + path;
     const cached = this.lookup(key);
@@ -58,6 +65,7 @@ export class CachedFileAccess implements FileAccess {
     return value;
   }
 
+  /** List files recursively. An empty directory selects the whole package. */
   async listFiles(directory: string): Promise<readonly string[]> {
     const key = 'list:' + directory;
     const cached = this.lookup(key);
@@ -69,6 +77,7 @@ export class CachedFileAccess implements FileAccess {
     return names;
   }
 
+  /** Read a file, caching streamed bytes only after a complete read. */
   async open(path: string): Promise<Uint8Array | ReadableStream<Uint8Array>> {
     const key = 'body:' + path;
     const cached = this.lookup(key);
@@ -122,8 +131,11 @@ export class CachedFileAccess implements FileAccess {
     }, { highWaterMark: 0 });
   }
 
+  /** Return the package size in bytes when available. */
   totalSize(): number | undefined | Promise<number | undefined> { return this.source.totalSize?.(); }
+  /** Ask the provider to preload commonly used metadata. */
   prefetchCommonFiles(): void | Promise<void> { return this.source.prefetchCommonFiles?.(); }
+  /** Discard cached data and forward the request to the provider. */
   async clearCaches() {
     this.epoch++;
     this.entries.clear();
