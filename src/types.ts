@@ -44,7 +44,7 @@ export interface CompletionThreshold {
   progressWeight: number;
 }
 
-/** SCORM 2004 edition, including the generic value for an unspecified edition. */
+/** SCORM 2004 edition. An empty version string falls back to the second edition. */
 export type Scorm2004Edition =
   | 'SCORM_2004'
   | 'SCORM_2004_2ND_EDITION'
@@ -115,7 +115,7 @@ export interface CommonMetadata extends Diagnostics {
   durationSeconds: number;
   /** Source metadata filename. */
   manifestFile: string;
-  /** Whether the package contains multiple launchable units. */
+  /** True for multiple SCORM SCOs or AICC units. cmi5 and xAPI always report false. */
   multipleLaunchableUnits: boolean;
   /** Whether the course uses xAPI. */
   xapiEnabled: boolean;
