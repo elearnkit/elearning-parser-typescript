@@ -45,7 +45,7 @@ export interface FileAccess {
   clearCaches?(): void | Promise<void>;
 }
 
-/** Resolve a storage key. Parser requests themselves always use relative paths. */
+/** Prefix a relative key with the root. A leading slash is stripped and bypasses the root. */
 export function fullPath(access: FileAccess, path: string): string {
   if (path.startsWith('/')) return path.slice(1);
   return access.root ? access.root + '/' + path : path;

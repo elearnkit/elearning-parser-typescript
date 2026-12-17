@@ -59,7 +59,7 @@ export type ContextTemplate = Record<string, unknown>;
 
 /** Format-specific fields indexed by module type. */
 export interface Formats {
-  /** SCORM 1.2 item scores, prerequisites and time limits. */
+  /** SCORM 1.2 item scores, prerequisites and time-limit actions. */
   SCORM_12: {
     masteryScores: Record<string, number>;
     prerequisites: Record<string, string>;

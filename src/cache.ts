@@ -10,7 +10,7 @@ export class CachedFileAccess implements FileAccess {
   private misses = 0;
   private epoch = 0;
 
-  /** Wrap a provider with entry and byte limits, defaulting to 128 entries and 16 MiB. */
+  /** Wrap a provider with up to 128 entries and 16 MiB of file bodies by default. */
   constructor(private readonly source: FileAccess, private readonly maxEntries = 128,
               private readonly maxBytes = 16 * 1024 * 1024) {
     if (!Number.isSafeInteger(maxEntries) || maxEntries < 1 ||
@@ -19,7 +19,7 @@ export class CachedFileAccess implements FileAccess {
 
   /** Storage prefix used to resolve package-relative paths. */
   get root(): string { return this.source.root; }
-  /** Snapshot of cache hits, misses, entry count and stored bytes. */
+  /** Snapshot of cache hits, misses, entry count and cached file body bytes. */
   get statistics(): { hits: number; misses: number; entries: number; bytes: number } {
     return { hits: this.hits, misses: this.misses, entries: this.entries.size, bytes: this.bytes };
   }

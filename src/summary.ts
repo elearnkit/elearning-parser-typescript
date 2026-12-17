@@ -19,9 +19,9 @@ export function detectModuleType(files: ReadonlyMap<string, string>): ModuleType
 
 /** Per-parse settings for manifest limits and package size reporting. */
 export interface ParserOptions {
-  /** Maximum manifest size in bytes. Omit to use the default limits. */
+  /** Optional byte cap for SCORM, cmi5 and xAPI manifests. Remote metadata also shares a 16 MiB budget. */
   readonly maxManifestSize?: number;
-  /** Request the total package size from storage when available. */
+  /** Request sizeOnDisk for SCORM via FileAccess.totalSize. Decoded maps ignore this option. */
   readonly calculateModuleSize?: boolean;
 }
 
