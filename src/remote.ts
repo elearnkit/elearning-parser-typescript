@@ -1,3 +1,10 @@
+/**
+ * Inspect caller-managed storage or a fetched ZIP response.
+ * Provide list and read methods for unpacked files, or pass a Response to parseRemoteZip.
+ *
+ * @module
+ */
+
 import { manifestLimit } from './limits.ts';
 import { parsePackage, type ParserOptions } from './core.ts';
 import { render } from './full.ts';
@@ -5,8 +12,10 @@ import { readEntries, type PackageEntry } from './entries.ts';
 import { failure, type ParseResult } from './types.ts';
 import { parseZip, parseZipJson } from './zip.ts';
 
-type Paths = Iterable<string> | AsyncIterable<string>;
-type Contents = ReadableStream<Uint8Array> | string | Uint8Array | ArrayBuffer | Blob;
+/** Package-relative file names from a synchronous or asynchronous listing. */
+export type Paths = Iterable<string> | AsyncIterable<string>;
+/** Text, binary data or a byte stream supplied by a storage provider. */
+export type Contents = ReadableStream<Uint8Array> | string | Uint8Array | ArrayBuffer | Blob;
 
 /** An unpacked course in caller-managed storage. Supply package-relative names. */
 export interface PackageStorage {
@@ -18,22 +27,31 @@ export interface PackageStorage {
 
 /** Caller-owned package. All names are relative to root and use forward slashes. */
 export interface FileAccess {
+  /** Storage prefix used to resolve package-relative paths. */
   readonly root: string;
+  /** List files recursively. An empty directory selects the whole package. */
   listFiles(directory: string): Paths | Promise<Paths>;
+  /** Check whether a package-relative file exists. */
   fileExists(path: string): boolean | Promise<boolean>;
+  /** Read a package file. Return a fresh stream for each streaming read. */
   open(path: string): Contents | Promise<Contents>;
+  /** Check each distinct path once and return results keyed by path. */
   fileExistsBatch?(paths: string[]): Promise<Map<string, boolean>>;
+  /** Return the package size in bytes when available. */
   totalSize?(): number | undefined | Promise<number | undefined>;
+  /** Ask the provider to preload commonly used metadata. */
   prefetchCommonFiles?(): void | Promise<void>;
+  /** Drop provider caches for the package. */
   clearCaches?(): void | Promise<void>;
 }
 
-/** Resolve a storage key. Parser requests themselves always use relative paths. */
+/** Prefix a relative key with the root. A leading slash is stripped and bypasses the root. */
 export function fullPath(access: FileAccess, path: string): string {
   if (path.startsWith('/')) return path.slice(1);
   return access.root ? access.root + '/' + path : path;
 }
 
+/** Check distinct paths using a batch request when supported, otherwise one at a time. */
 export async function fileExistsBatch(access: FileAccess, paths: Iterable<string>): Promise<Map<string, boolean>> {
   const unique = new Set(paths);
   if (access.fileExistsBatch) return access.fileExistsBatch([...unique]);
@@ -42,6 +60,7 @@ export async function fileExistsBatch(access: FileAccess, paths: Iterable<string
   return result;
 }
 
+/** Decode UTF-8 bytes up to the byte limit. Oversize data yields undefined. Strings pass through. */
 export async function decode(data: Contents, limit: number): Promise<string | undefined> {
   if (typeof data === 'string') return data;
   const decoder = new TextDecoder();

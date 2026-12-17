@@ -2,16 +2,24 @@ import { manifestLimit } from './limits.ts';
 import { detectModuleType, type ParserOptions } from './core.ts';
 import { decode, parseRemoteJson, type FileAccess } from './remote.ts';
 
-type MaybePromise<T> = T | Promise<T>;
-type Detector = (access: FileAccess) => MaybePromise<string | undefined | null>;
-type Parser = (access: FileAccess, options: ParserOptions) => MaybePromise<string>;
+/** Immediate or asynchronous plugin result. */
+export type MaybePromise<T> = T | Promise<T>;
+/** Identify a format or return null or undefined to try the next detector. */
+export type Detector = (access: FileAccess) => MaybePromise<string | undefined | null>;
+/** Read a detected package and return its serialized result. */
+export type Parser = (access: FileAccess, options: ParserOptions) => MaybePromise<string>;
 
+/** Registration handle for one format detector. */
 export interface DetectorPlugin {
+  /** Display name of this detector. */
   readonly name: string;
+  /** Higher priorities run first. Ties preserve registration order. */
   readonly priority: number;
+  /** Return a format identifier on a match or null or undefined to continue. */
   readonly detect: Detector;
 }
 
+/** Format selection failed or the selected format has no matching parser. */
 export class DetectionError extends Error {}
 
 /** Snapshot one listing and share the SCORM manifest between detection and parsing. */
@@ -100,8 +108,10 @@ export class ParserRegistry {
     this.registerDetector('Tin Can', 40, async a => (await names(a)).has('tincan.xml') ? 'XAPI' : undefined);
   }
 
+  /** List detectors in execution order, highest priority first. */
   get plugins(): readonly DetectorPlugin[] { return [...this.detectors]; }
 
+  /** Register a detector and return its handle for later removal. */
   registerDetector(name: string, priority: number, detect: Detector): DetectorPlugin {
     if (!Number.isSafeInteger(priority) || typeof detect !== 'function') throw new TypeError('Invalid detector');
     const plugin = Object.freeze({ name, priority, detect });
@@ -110,6 +120,7 @@ export class ParserRegistry {
     return plugin;
   }
 
+  /** Remove a detector by handle and report whether it was registered. */
   unregisterDetector(plugin: DetectorPlugin): boolean {
     const i = this.detectors.indexOf(plugin);
     if (i < 0) return false;
@@ -117,13 +128,16 @@ export class ParserRegistry {
     return true;
   }
 
+  /** Set or replace the parser for a detected format. */
   registerParser(kind: string, parse: Parser): void {
     if (!kind || typeof parse !== 'function') throw new TypeError('Expected a module type and parser');
     this.parsers.set(kind, parse);
   }
 
+  /** Remove the parser for a format and report whether it was registered. */
   unregisterParser(kind: string): boolean { return this.parsers.delete(kind); }
 
+  /** Stop at the first detector to return a format. */
   private async select(pkg: Package): Promise<string> {
     for (const plugin of this.plugins) {
       const kind = await plugin.detect(pkg);
@@ -132,10 +146,12 @@ export class ParserRegistry {
     throw new DetectionError('No detector matched the package');
   }
 
+  /** Return the first matching format or fail if no detector matches. */
   async detect(access: FileAccess, options: ParserOptions = {}): Promise<string> {
     return this.select(new Package(access, options));
   }
 
+  /** Detect the format and invoke its registered JSON parser. */
   async parseJson(access: FileAccess, options: ParserOptions = {}): Promise<string> {
     const pkg = new Package(access, options);
     const kind = await this.select(pkg);

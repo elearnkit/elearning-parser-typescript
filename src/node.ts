@@ -1,3 +1,10 @@
+/**
+ * Read ZIP files and unpacked directories from the Node.js filesystem.
+ * Use parsePath for a summary or parsePathJson for full JSON.
+ *
+ * @module
+ */
+
 import { readArchive } from './archive.ts';
 import { FileReader } from './file-reader.ts';
 import { openAsBlob } from 'node:fs';

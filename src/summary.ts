@@ -17,8 +17,11 @@ export function detectModuleType(files: ReadonlyMap<string, string>): ModuleType
   if (files.has('tincan.xml')) return 'XAPI';
 }
 
+/** Per-parse settings for manifest limits and package size reporting. */
 export interface ParserOptions {
+  /** Optional byte cap for SCORM, cmi5 and xAPI manifests. Remote metadata also shares a 16 MiB budget. */
   readonly maxManifestSize?: number;
+  /** Request sizeOnDisk for SCORM via FileAccess.totalSize. Decoded maps ignore this option. */
   readonly calculateModuleSize?: boolean;
 }
 

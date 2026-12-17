@@ -1,3 +1,10 @@
+/**
+ * Parse ZIP bytes or a browser File locally. No upload is required.
+ * Use parseZip for a summary or parseZipJson for full JSON.
+ *
+ * @module
+ */
+
 import { BlobReader, Uint8ArrayReader } from '@zip.js/zip.js';
 import { parsePackage, parsePackageJson } from './core.ts';
 import { readArchive } from './archive.ts';
