@@ -3,8 +3,9 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { parsePackage, parseZip } from '../dist/index.js';
+import { parsePackage, parsePackageJson, parseZip } from '../dist/index.js';
 import { parsePath, parsePathJson } from '../dist/node.js';
+import { directoryFiles } from '../scripts/runtime-directory.mjs';
 import { course, manifest, zip } from './package.mjs';
 
 test('the same package gives identical metadata for Blob, bytes, ArrayBuffer and map', async () => {
@@ -89,7 +90,10 @@ test('directory metadata needs the intermediate directory in a parent reference'
       '</file></resource></resources>');
   await writeFile(join(folder, 'imsmanifest.xml'), xml);
   await writeFile(join(folder, 'lom.xml'), course.get('metadata/lesson.xml'));
+  const portable = async () => parsePackageJson(new Map(await directoryFiles(folder)), folder);
   assert.doesNotMatch(await parsePathJson(folder), /Identify a sparrow/);
+  assert.equal(await portable(), await parsePathJson(folder));
   await mkdir(join(folder, 'sub'));
   assert.match(await parsePathJson(folder), /Identify a sparrow/);
+  assert.equal(await portable(), await parsePathJson(folder));
 });
