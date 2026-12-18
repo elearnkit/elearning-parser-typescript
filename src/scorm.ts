@@ -148,10 +148,6 @@ export function* metadataPaths(root: Element): Generator<string> {
     const exact = children.at(-1)?.text ??
       Object.entries(meta.attr).filter(([key]) => key.toLowerCase() === 'location').at(-1)?.[1];
     if (exact && lomPath(exact)) yield exact;
-    for (const child of children) {
-      const path = lomPath(child.text.trim());
-      if (path && path !== exact) yield path;
-    }
   }
 }
 

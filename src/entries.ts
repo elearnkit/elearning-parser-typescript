@@ -1,4 +1,4 @@
-import { metadataPaths } from './scorm.ts';
+import { lomPath, metadataPaths } from './scorm.ts';
 import { xml } from './xml.ts';
 
 export interface PackageEntry {
@@ -50,7 +50,18 @@ export async function readEntries(
     if (!await load('imsmanifest.xml')) return;
     const root = xml(files.get('imsmanifest.xml')!);
     if (root) {
-      for (const path of metadataPaths(root)) if (!await load(path)) return;
+      // The summary also looks up the normalized course-level location.
+      const course = lomPath(root.child('metadata')?.child('location')?.text);
+      if (course && !await load(course)) return;
+      for (const exact of metadataPaths(root)) {
+        // Directories resolve dot segments. ZIP members retain their exact names.
+        // Alias the listed entry in memory for the full binding and score validation.
+        const path = archivePrefix ? exact : lomPath(exact);
+        if (!path) continue;
+        if (!await load(path)) return;
+        const value = files.get(path);
+        if (path !== exact && value !== undefined) files.set(exact, value);
+      }
     }
   } else if (readers.has('cmi5.xml')) {
     if (!await load('cmi5.xml')) return;
