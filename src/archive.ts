@@ -26,7 +26,9 @@ export async function readArchive(source: Reader<unknown>): Promise<{
 
   let files: Map<string, string> | undefined;
   try {
-    files = await readEntries(entries(), MAX_METADATA_BYTES, () => folder ? folder + '/' : '');
+    files = await readEntries(entries(), MAX_METADATA_BYTES, {
+      archivePrefix: () => folder ? folder + '/' : '',
+    });
   } catch {
     return undefined;
   } finally {

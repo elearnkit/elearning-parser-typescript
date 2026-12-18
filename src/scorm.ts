@@ -99,13 +99,13 @@ function firstLaunch(org: Element, resources: Map<string, Element>): string | un
 }
 
 /** Resolve course-relative LOM paths without a filesystem or network lookup. */
-export function lomPath(location?: string): string | undefined {
+export function lomPath(location?: string, directories?: ReadonlySet<string>): string | undefined {
   if (!location || location.startsWith('/') || !/\.xml$/i.test(location)) return;
   const parts: string[] = [];
   for (const part of location.split('/')) {
     if (!part || part === '.') continue;
     if (part === '..') {
-      if (!parts.length) return;
+      if (!parts.length || (directories && !directories.has(parts.join('/')))) return;
       parts.pop();
     } else {
       parts.push(part);

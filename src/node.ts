@@ -15,12 +15,21 @@ import { readEntries, type PackageEntry } from './entries.ts';
 import { failure, type ParseResult } from './types.ts';
 import { parseZip, parseZipJson } from './zip.ts';
 
-async function* entries(root: string, prefix = ''): AsyncGenerator<PackageEntry> {
+async function* entries(root: string, directories: Set<string>, prefix = ''): AsyncGenerator<PackageEntry> {
   for (const entry of await readdir(join(root, prefix), { withFileTypes: true })) {
     const name = prefix + entry.name;
-    if (entry.isDirectory()) yield* entries(root, name + '/');
+    if (entry.isDirectory()) {
+      directories.add(name);
+      yield* entries(root, directories, name + '/');
+    }
     if (entry.isFile()) yield { name, read: () => readFile(join(root, name), 'utf8') };
   }
+}
+
+function readDirectory(path: string) {
+  // A path such as sub/../lom.xml requires sub to exist, even when empty.
+  const directories = new Set<string>();
+  return readEntries(entries(path, directories), undefined, { directories });
 }
 
 // Deno's openAsBlob reads the entire file even for a small slice.
@@ -40,7 +49,7 @@ export async function parsePath(path: string): Promise<ParseResult> {
     const data = await readFileArchive(path);
     return data ? parsePackage(data.files) : failure('PARSE');
   }
-  const files = await readEntries(entries(path));
+  const files = await readDirectory(path);
   return files ? parsePackage(files) : failure('PARSE');
 }
 
@@ -51,6 +60,6 @@ export async function parsePathJson(path: string): Promise<string> {
     const data = await readFileArchive(path);
     return data ? parsePackageJson(data.files, data.base) : '{"error":"PARSE","validation":null}';
   }
-  const files = await readEntries(entries(path));
+  const files = await readDirectory(path);
   return files ? parsePackageJson(files, resolve(path)) : '{"error":"PARSE","validation":null}';
 }

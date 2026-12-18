@@ -11,9 +11,13 @@ export interface PackageEntry {
 export async function readEntries(
   entries: AsyncIterable<PackageEntry>,
   remaining = 16 * 1024 * 1024,
-  archivePrefix?: () => string,
-  maxManifestSize = Infinity,
+  options: {
+    archivePrefix?: () => string;
+    maxManifestSize?: number;
+    directories?: ReadonlySet<string>;
+  } = {},
 ): Promise<Map<string, string> | undefined> {
+  const { archivePrefix, maxManifestSize = Infinity, directories } = options;
   const index = new Map<string, PackageEntry>();
   for await (const entry of entries) {
     if (!/(?:\.(xml|crs|au|des|cst|ort|pre)|(?:^|\/)(xAPI|sendStatement)\.js)$/i.test(entry.name)) continue;
@@ -56,7 +60,7 @@ export async function readEntries(
       for (const exact of metadataPaths(root)) {
         // Directories resolve dot segments. ZIP members retain their exact names.
         // Alias the listed entry in memory for the full binding and score validation.
-        const path = archivePrefix ? exact : lomPath(exact);
+        const path = archivePrefix ? exact : lomPath(exact, directories);
         if (!path) continue;
         if (!await load(path)) return;
         const value = files.get(path);
