@@ -1,4 +1,4 @@
-import { lomPath } from './scorm.ts';
+import { lomPath, metadataPaths } from './scorm.ts';
 import { xml } from './xml.ts';
 
 export interface PackageEntry {
@@ -11,9 +11,13 @@ export interface PackageEntry {
 export async function readEntries(
   entries: AsyncIterable<PackageEntry>,
   remaining = 16 * 1024 * 1024,
-  archivePrefix?: () => string,
-  maxManifestSize = Infinity,
+  options: {
+    archivePrefix?: () => string;
+    maxManifestSize?: number;
+    directories?: ReadonlySet<string>;
+  } = {},
 ): Promise<Map<string, string> | undefined> {
+  const { archivePrefix, maxManifestSize = Infinity, directories } = options;
   const index = new Map<string, PackageEntry>();
   for await (const entry of entries) {
     if (!/(?:\.(xml|crs|au|des|cst|ort|pre)|(?:^|\/)(xAPI|sendStatement)\.js)$/i.test(entry.name)) continue;
@@ -49,15 +53,18 @@ export async function readEntries(
   if (readers.has('imsmanifest.xml')) {
     if (!await load('imsmanifest.xml')) return;
     const root = xml(files.get('imsmanifest.xml')!);
-    for (const meta of root?.descendants('metadata') ?? []) {
-      // The full binding uses the last child or the attribute without trimming.
-      const children = meta.children.filter(c => c.name.toLowerCase() === 'location');
-      const exact = children.at(-1)?.text ??
-        Object.entries(meta.attr).filter(([key]) => key.toLowerCase() === 'location').at(-1)?.[1];
-      if (exact && /\.xml$/i.test(exact) && !await load(exact)) return;
-      for (const child of children) {
-        const path = lomPath(child.text.trim());
-        if (path && !await load(path)) return;
+    if (root) {
+      // The summary also looks up the normalized course-level location.
+      const course = lomPath(root.child('metadata')?.child('location')?.text);
+      if (course && !await load(course)) return;
+      for (const exact of metadataPaths(root)) {
+        // Directories resolve dot segments. ZIP members retain their exact names.
+        // Alias the listed entry in memory for the full binding and score validation.
+        const path = archivePrefix ? exact : lomPath(exact, directories);
+        if (!path) continue;
+        if (!await load(path)) return;
+        const value = files.get(path);
+        if (path !== exact && value !== undefined) files.set(exact, value);
       }
     }
   } else if (readers.has('cmi5.xml')) {

@@ -8,20 +8,12 @@
 import { readArchive } from './archive.ts';
 import { FileReader } from './file-reader.ts';
 import { openAsBlob } from 'node:fs';
-import { open, readdir, readFile, stat } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { open, stat } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { parsePackage, parsePackageJson } from './core.ts';
-import { readEntries, type PackageEntry } from './entries.ts';
+import { readDirectory } from './directory.ts';
 import { failure, type ParseResult } from './types.ts';
 import { parseZip, parseZipJson } from './zip.ts';
-
-async function* entries(root: string, prefix = ''): AsyncGenerator<PackageEntry> {
-  for (const entry of await readdir(join(root, prefix), { withFileTypes: true })) {
-    const name = prefix + entry.name;
-    if (entry.isDirectory()) yield* entries(root, name + '/');
-    if (entry.isFile()) yield { name, read: () => readFile(join(root, name), 'utf8') };
-  }
-}
 
 // Deno's openAsBlob reads the entire file even for a small slice.
 async function readFileArchive(path: string) {
@@ -40,7 +32,7 @@ export async function parsePath(path: string): Promise<ParseResult> {
     const data = await readFileArchive(path);
     return data ? parsePackage(data.files) : failure('PARSE');
   }
-  const files = await readEntries(entries(path));
+  const files = await readDirectory(path);
   return files ? parsePackage(files) : failure('PARSE');
 }
 
@@ -51,6 +43,6 @@ export async function parsePathJson(path: string): Promise<string> {
     const data = await readFileArchive(path);
     return data ? parsePackageJson(data.files, data.base) : '{"error":"PARSE","validation":null}';
   }
-  const files = await readEntries(entries(path));
+  const files = await readDirectory(path);
   return files ? parsePackageJson(files, resolve(path)) : '{"error":"PARSE","validation":null}';
 }

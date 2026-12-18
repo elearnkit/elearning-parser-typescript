@@ -99,19 +99,56 @@ function firstLaunch(org: Element, resources: Map<string, Element>): string | un
 }
 
 /** Resolve course-relative LOM paths without a filesystem or network lookup. */
-export function lomPath(location?: string): string | undefined {
+export function lomPath(location?: string, directories?: ReadonlySet<string>): string | undefined {
   if (!location || location.startsWith('/') || !/\.xml$/i.test(location)) return;
   const parts: string[] = [];
   for (const part of location.split('/')) {
     if (!part || part === '.') continue;
     if (part === '..') {
-      if (!parts.length) return;
+      if (!parts.length || (directories && !directories.has(parts.join('/')))) return;
       parts.pop();
     } else {
       parts.push(part);
     }
   }
   return parts.join('/');
+}
+
+// Mirror readManifest and the organization, item, resource and file bindings.
+// Extensions can contain arbitrary metadata elements that are not course references.
+function* componentMetadata(node: Element): Generator<Element> {
+  const meta = node.children.filter(child => child.name.toLowerCase() === 'metadata').at(-1);
+  if (meta) yield meta;
+  const kind = node.name.toLowerCase();
+  const nested = kind === 'resource' ? 'file' : kind === 'file' ? undefined : 'item';
+  if (nested) {
+    for (const child of node.children) {
+      if (child.name.toLowerCase() === nested) yield* componentMetadata(child);
+    }
+  }
+}
+
+function* boundMetadata(root: Element): Generator<Element> {
+  if (root.name !== 'manifest') return;
+  const meta = root.child('metadata');
+  if (meta) yield meta;
+  for (const name of ['organization', 'resource']) {
+    for (const child of root.child(name + 's')?.children ?? []) {
+      if (child.name.toLowerCase() === name) yield* componentMetadata(child);
+    }
+  }
+  for (const nested of root.all('manifest')) yield* boundMetadata(nested);
+}
+
+/** Select the same external metadata for package loading and score validation. */
+export function* metadataPaths(root: Element): Generator<string> {
+  for (const meta of boundMetadata(root)) {
+    // The full binding uses the last child or the attribute without trimming.
+    const children = meta.children.filter(c => c.name.toLowerCase() === 'location');
+    const exact = children.at(-1)?.text ??
+      Object.entries(meta.attr).filter(([key]) => key.toLowerCase() === 'location').at(-1)?.[1];
+    if (exact && lomPath(exact)) yield exact;
+  }
 }
 
 // The reader binds names case-insensitively and keeps the last occurrence.
@@ -145,17 +182,13 @@ function validPackageScores(root: Element, files: ReadonlyMap<string, string>,
     checked.add(coursePath);
     if (!validScores(courseLom)) return false;
   }
-  for (const metadata of root.descendants('metadata')) {
-    for (const child of metadata.children) {
-      if (child.name.toLowerCase() !== 'location') continue;
-      const path = lomPath(child.text.trim());
-      if (!path || checked.has(path)) continue;
-      checked.add(path);
-      const source = files.get(path);
-      if (source === undefined) continue;
-      const external = externalXml(source);
-      if (external && !validScores(external)) return false;
-    }
+  for (const path of metadataPaths(root)) {
+    if (checked.has(path)) continue;
+    checked.add(path);
+    const source = files.get(path);
+    if (source === undefined) continue;
+    const external = externalXml(source);
+    if (external && !validScores(external)) return false;
   }
   return true;
 }

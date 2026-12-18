@@ -112,7 +112,7 @@ export async function parseRemoteZip(response: Response): Promise<ParseResult> {
 export async function parseRemoteJson(storage: PackageStorage | FileAccess,
                                       options: ParserOptions = {}): Promise<string> {
   const limit = manifestLimit(options.maxManifestSize);
-  const files = await readEntries(entries(storage), undefined, undefined, limit);
+  const files = await readEntries(entries(storage), undefined, { maxManifestSize: limit });
   if (!files) return '{"error":"PARSE","validation":null}';
   let size = -1;
   if (options.calculateModuleSize && files.has('imsmanifest.xml') && 'listFiles' in storage) {

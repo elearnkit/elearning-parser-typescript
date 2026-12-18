@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.2 (2026-12-18)
+
+- Load external XML for mixed-case SCORM file metadata
+- Validate completion scores in the same external XML files selected by the loader
+- Resolve directory references against listed paths while retaining exact ZIP filenames
+
 ## 0.5.1 (2026-12-18)
 
 - Preserve exact ZIP metadata paths containing dot segments

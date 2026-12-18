@@ -225,3 +225,68 @@ test('storage loads exact external metadata attributes and child paths', async (
     }
   }
 });
+
+test('file metadata loads mixed-case external references for both SCORM versions', async () => {
+  for (const version of ['1.2', '2004 2nd Edition']) {
+    for (const meta of [
+      '<Metadata><adlcp:Location>lom.xml</adlcp:Location></Metadata>',
+      '<METADATA LOCATION="lom.xml"/>',
+    ]) {
+      const xml = manifest.replace('>1.2<', '>' + version + '<')
+        .replace('<adlcp:location>metadata/lesson.xml</adlcp:location>', '')
+        .replace('/>\n  </resources>', '><file href="birds.html">' + meta + '</file></resource></resources>');
+      const lom = score => '<lom><technical><ScormEnginePackageProperties><behavior>' +
+        '<thresholdScoreForCompletion>' + score + '</thresholdScoreForCompletion>' +
+        '</behavior></ScormEnginePackageProperties></technical></lom>';
+      const files = new Map([['imsmanifest.xml', xml], ['lom.xml', lom('0.2')]]);
+      const storage = { list: () => files.keys(), read: p => files.get(p) };
+      const expected = root.parsePackageJson(files);
+      assert.match(expected, /"thresholdScoreForCompletion":0\.2/);
+      assert.equal(await root.parseZipJson(await zip(files)), expected);
+      assert.equal(await root.parseRemoteJson(storage), expected);
+      files.set('lom.xml', lom('abc'));
+      assert.equal(root.parsePackage(files).error, 'PARSE');
+      assert.equal(JSON.parse(await root.parseZipJson(await zip(files))).error, 'PARSE');
+      assert.equal(JSON.parse(await root.parseRemoteJson(storage)).error, 'PARSE');
+    }
+  }
+});
+
+test('unbound metadata cannot trigger a storage read or fail a valid course', async () => {
+  const xml = manifest.replace('</resources>', '</resources>' +
+    '<extension><file><Metadata LOCATION="ignored.xml"/></file></extension>' +
+    '<extension><metadata><location>ignored.xml</location></metadata></extension>');
+  const files = new Map(course).set('imsmanifest.xml', xml);
+  const reads = [];
+  const actual = await root.parseRemoteJson({
+    list: () => [...files.keys(), 'ignored.xml'],
+    read(path) {
+      reads.push(path);
+      if (path === 'ignored.xml') throw new Error('unexpected metadata read');
+      return files.get(path);
+    },
+  });
+  assert.deepEqual(reads.sort(), ['imsmanifest.xml', 'metadata/lesson.xml']);
+  assert.equal(actual, root.parsePackageJson(files));
+});
+
+test('storage resolves dot segments while ZIP metadata keeps literal member names', async () => {
+  for (const meta of ['<Metadata LOCATION="./lom.xml"/>',
+    '<Metadata><Location>./lom.xml</Location></Metadata>']) {
+    const xml = manifest.replace('<adlcp:location>metadata/lesson.xml</adlcp:location>', '')
+      .replace('/>\n  </resources>', '><file href="birds.html">' + meta + '</file></resource></resources>');
+    const files = new Map([['imsmanifest.xml', xml], ['lom.xml', course.get('metadata/lesson.xml')]]);
+    const reads = [];
+    const storage = { list: () => files.keys(), read(p) { reads.push(p); return files.get(p); } };
+    const expected = root.parsePackageJson(new Map(files).set('./lom.xml', files.get('lom.xml')));
+    assert.match(expected, /Identify a sparrow/);
+    assert.equal(await root.parseRemoteJson(storage), expected);
+    assert.deepEqual(reads, ['imsmanifest.xml', 'lom.xml']);
+    const exact = root.parsePackageJson(new Map([['imsmanifest.xml', xml]]));
+    assert.equal(await root.parseZipJson(await zip(files)), exact);
+    files.set('lom.xml', '<lom><technical><ScormEnginePackageProperties>' +
+      '<behavior thresholdScoreForCompletion="abc"/></ScormEnginePackageProperties></technical></lom>');
+    assert.equal(JSON.parse(await root.parseRemoteJson(storage)).error, 'PARSE');
+    assert.equal(await root.parseZipJson(await zip(files)), exact);
+  }
+});
