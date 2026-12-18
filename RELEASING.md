@@ -11,7 +11,7 @@ Bun 1.4.5 and Python 3.11+. Run the [development and conformance checks](README.
 including the five-runtime matrix. Then verify the manifests and the artifacts.
 
 ```sh
-node scripts/prepare-release.mjs --verify v0.4.2
+node scripts/prepare-release.mjs --verify v0.5.0
 npm run test:package
 npm publish --dry-run --access public --ignore-scripts
 deno publish --dry-run --no-lock
