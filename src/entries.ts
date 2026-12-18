@@ -11,7 +11,7 @@ export interface PackageEntry {
 export async function readEntries(
   entries: AsyncIterable<PackageEntry>,
   remaining = 16 * 1024 * 1024,
-  prefix: () => string = () => '',
+  archivePrefix?: () => string,
   maxManifestSize = Infinity,
 ): Promise<Map<string, string> | undefined> {
   const index = new Map<string, PackageEntry>();
@@ -21,11 +21,14 @@ export async function readEntries(
     index.set(entry.name, entry);
   }
   const files = new Map<string, string>();
-  const base = prefix();
+  const base = archivePrefix?.() ?? '';
   const readers = new Map<string, PackageEntry>();
   for (const [path, entry] of index) {
     const name = path.slice(base.length);
-    if (name.includes('\\') || name.split('/').some(p => !p || p === '.' || p === '..')) continue;
+    // ZIP members are read by identity. Preserve literal dot segments for exact
+    // XML references without relaxing path checks for filesystem or remote reads.
+    const exactXml = archivePrefix !== undefined && /\.xml$/i.test(name);
+    if (name.includes('\\') || name.split('/').some(p => !p || p === '..' || (p === '.' && !exactXml))) continue;
     if (name === 'xAPI.js' || name === 'sendStatement.js') files.set(name, '');
     else readers.set(name, entry);
   }
