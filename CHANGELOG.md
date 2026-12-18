@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2 (2026-12-18)
+
+- Load external XML for mixed-case SCORM file metadata
+
 ## 0.5.1 (2026-12-18)
 
 - Preserve exact ZIP metadata paths containing dot segments
