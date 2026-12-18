@@ -251,3 +251,21 @@ test('file metadata loads mixed-case external references for both SCORM versions
     }
   }
 });
+
+test('unbound metadata cannot trigger a storage read or fail a valid course', async () => {
+  const xml = manifest.replace('</resources>', '</resources>' +
+    '<extension><file><Metadata LOCATION="ignored.xml"/></file></extension>' +
+    '<extension><metadata><location>ignored.xml</location></metadata></extension>');
+  const files = new Map(course).set('imsmanifest.xml', xml);
+  const reads = [];
+  const actual = await root.parseRemoteJson({
+    list: () => [...files.keys(), 'ignored.xml'],
+    read(path) {
+      reads.push(path);
+      if (path === 'ignored.xml') throw new Error('unexpected metadata read');
+      return files.get(path);
+    },
+  });
+  assert.deepEqual(reads.sort(), ['imsmanifest.xml', 'metadata/lesson.xml']);
+  assert.equal(actual, root.parsePackageJson(files));
+});

@@ -114,10 +114,35 @@ export function lomPath(location?: string): string | undefined {
   return parts.join('/');
 }
 
+// Mirror readManifest and the organization, item, resource and file bindings.
+// Extensions can contain arbitrary metadata elements that are not course references.
+function* componentMetadata(node: Element): Generator<Element> {
+  const meta = node.children.filter(child => child.name.toLowerCase() === 'metadata').at(-1);
+  if (meta) yield meta;
+  const kind = node.name.toLowerCase();
+  const nested = kind === 'resource' ? 'file' : kind === 'file' ? undefined : 'item';
+  if (nested) {
+    for (const child of node.children) {
+      if (child.name.toLowerCase() === nested) yield* componentMetadata(child);
+    }
+  }
+}
+
+function* boundMetadata(root: Element): Generator<Element> {
+  if (root.name !== 'manifest') return;
+  const meta = root.child('metadata');
+  if (meta) yield meta;
+  for (const name of ['organization', 'resource']) {
+    for (const child of root.child(name + 's')?.children ?? []) {
+      if (child.name.toLowerCase() === name) yield* componentMetadata(child);
+    }
+  }
+  for (const nested of root.all('manifest')) yield* boundMetadata(nested);
+}
+
 /** Select the same external metadata for package loading and score validation. */
 export function* metadataPaths(root: Element): Generator<string> {
-  // Match the full binding even under file elements without normalized child names.
-  for (const meta of root.descendants(node => node.name.toLowerCase() === 'metadata')) {
+  for (const meta of boundMetadata(root)) {
     // The full binding uses the last child or the attribute without trimming.
     const children = meta.children.filter(c => c.name.toLowerCase() === 'location');
     const exact = children.at(-1)?.text ??

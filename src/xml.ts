@@ -31,10 +31,10 @@ export class Element {
     return this.children.filter(node => node.name === name);
   }
 
-  *descendants(match: string | ((node: Element) => boolean)): Generator<Element> {
+  *descendants(name: string): Generator<Element> {
     for (const child of this.children) {
-      if (typeof match === 'string' ? child.name === match : match(child)) yield child;
-      yield* child.descendants(match);
+      if (child.name === name) yield child;
+      yield* child.descendants(name);
     }
   }
 
