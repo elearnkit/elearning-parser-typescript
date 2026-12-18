@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 (2026-12-18)
+
+- Check JSR entry point and symbol documentation in CI (#20)
+- Document all five JSR entry points and their public APIs (#19)
+- Add pluggable file access, parser registration and independent validation (#18)
+- Read ZIP ranges directly on Deno filesystem paths (#17)
+
 ## 0.4.2 (2026-12-16)
 
 - Use the time component for SCORM sequencing limits (#15)
