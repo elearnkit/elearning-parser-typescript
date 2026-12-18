@@ -77,7 +77,9 @@ A separate click invokes the host function with the original File.
 
 ## Complete JSON from source
 
-Use the JSON functions to get the complete Java-compatible parse and validation record.
+The JSON functions return the full record defined by the
+[shared specification](https://github.com/elearnkit/elearning-parser-spec),
+including nested metadata and validation results.
 
 ```ts
 import { parseZipJson } from '@elearnkit/elearning-parser';
@@ -323,7 +325,7 @@ use a SCORM provider's optional `totalSize()`. Unknown size remains -1.
 ## Custom detectors, parsers and caching
 
 Create a `ParserRegistry` per application configuration. Higher priorities run
-first. Java's default SCORM detector has priority 100. A detector returns a type
+first. The default SCORM detector has priority 100. A detector returns a type
 name or declines with `undefined`. Both callbacks can be asynchronous.
 
 ```ts
