@@ -138,3 +138,19 @@ test('LOM repair respects literal spans even when they contain other delimiters'
   const description = metadata.manifest.metadata.lom.general.description;
   assert.equal(description.langStrings[0].value, 'A & B <!-- & <?');
 });
+
+test('ZIP metadata keeps exact dot segments distinct from normalized paths', async () => {
+  for (const location of ['./lom.xml', 'metadata/./lesson.xml']) {
+    const files = new Map([
+      ['imsmanifest.xml', manifest.replace('metadata/lesson.xml', location)],
+      [location, course.get('metadata/lesson.xml')],
+    ]);
+    assert.equal(await parseZipJson(await zip(files)), parsePackageJson(files));
+    files.set(location.replace('./', ''), '<lom><general/></lom>');
+    const raw = parsePackageJson(files);
+    assert.match(raw, /Identify a sparrow/);
+    for (const root of ['', 'course/']) {
+      assert.equal(await parseZipJson(await zip([...files].map(([k, v]) => [root + k, v]))), raw);
+    }
+  }
+});

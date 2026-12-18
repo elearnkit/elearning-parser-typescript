@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1 (2026-12-18)
+
+- Preserve exact ZIP metadata paths containing dot segments
+
 ## 0.5.0 (2026-12-18)
 
 - Check JSR entry point and symbol documentation in CI (#20)
