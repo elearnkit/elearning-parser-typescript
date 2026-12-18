@@ -1,4 +1,4 @@
-import { lomPath } from './scorm.ts';
+import { metadataPaths } from './scorm.ts';
 import { xml } from './xml.ts';
 
 export interface PackageEntry {
@@ -49,17 +49,8 @@ export async function readEntries(
   if (readers.has('imsmanifest.xml')) {
     if (!await load('imsmanifest.xml')) return;
     const root = xml(files.get('imsmanifest.xml')!);
-    // Match the full binding even under file elements without normalized child names.
-    for (const meta of root?.descendants(node => node.name.toLowerCase() === 'metadata') ?? []) {
-      // The full binding uses the last child or the attribute without trimming.
-      const children = meta.children.filter(c => c.name.toLowerCase() === 'location');
-      const exact = children.at(-1)?.text ??
-        Object.entries(meta.attr).filter(([key]) => key.toLowerCase() === 'location').at(-1)?.[1];
-      if (exact && /\.xml$/i.test(exact) && !await load(exact)) return;
-      for (const child of children) {
-        const path = lomPath(child.text.trim());
-        if (path && !await load(path)) return;
-      }
+    if (root) {
+      for (const path of metadataPaths(root)) if (!await load(path)) return;
     }
   } else if (readers.has('cmi5.xml')) {
     if (!await load('cmi5.xml')) return;

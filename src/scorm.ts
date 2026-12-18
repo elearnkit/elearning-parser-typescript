@@ -114,6 +114,22 @@ export function lomPath(location?: string): string | undefined {
   return parts.join('/');
 }
 
+/** Select the same external metadata for package loading and score validation. */
+export function* metadataPaths(root: Element): Generator<string> {
+  // Match the full binding even under file elements without normalized child names.
+  for (const meta of root.descendants(node => node.name.toLowerCase() === 'metadata')) {
+    // The full binding uses the last child or the attribute without trimming.
+    const children = meta.children.filter(c => c.name.toLowerCase() === 'location');
+    const exact = children.at(-1)?.text ??
+      Object.entries(meta.attr).filter(([key]) => key.toLowerCase() === 'location').at(-1)?.[1];
+    if (exact && lomPath(exact)) yield exact;
+    for (const child of children) {
+      const path = lomPath(child.text.trim());
+      if (path && path !== exact) yield path;
+    }
+  }
+}
+
 // The reader binds names case-insensitively and keeps the last occurrence.
 // Java parses every score first, including attributes and repeated elements.
 function validScores(root: Element): boolean {
@@ -145,17 +161,13 @@ function validPackageScores(root: Element, files: ReadonlyMap<string, string>,
     checked.add(coursePath);
     if (!validScores(courseLom)) return false;
   }
-  for (const metadata of root.descendants('metadata')) {
-    for (const child of metadata.children) {
-      if (child.name.toLowerCase() !== 'location') continue;
-      const path = lomPath(child.text.trim());
-      if (!path || checked.has(path)) continue;
-      checked.add(path);
-      const source = files.get(path);
-      if (source === undefined) continue;
-      const external = externalXml(source);
-      if (external && !validScores(external)) return false;
-    }
+  for (const path of metadataPaths(root)) {
+    if (checked.has(path)) continue;
+    checked.add(path);
+    const source = files.get(path);
+    if (source === undefined) continue;
+    const external = externalXml(source);
+    if (external && !validScores(external)) return false;
   }
   return true;
 }

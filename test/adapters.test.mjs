@@ -235,11 +235,19 @@ test('file metadata loads mixed-case external references for both SCORM versions
       const xml = manifest.replace('>1.2<', '>' + version + '<')
         .replace('<adlcp:location>metadata/lesson.xml</adlcp:location>', '')
         .replace('/>\n  </resources>', '><file href="birds.html">' + meta + '</file></resource></resources>');
-      const files = new Map([['imsmanifest.xml', xml], ['lom.xml', course.get('metadata/lesson.xml')]]);
+      const lom = score => '<lom><technical><ScormEnginePackageProperties><behavior>' +
+        '<thresholdScoreForCompletion>' + score + '</thresholdScoreForCompletion>' +
+        '</behavior></ScormEnginePackageProperties></technical></lom>';
+      const files = new Map([['imsmanifest.xml', xml], ['lom.xml', lom('0.2')]]);
+      const storage = { list: () => files.keys(), read: p => files.get(p) };
       const expected = root.parsePackageJson(files);
-      assert.match(expected, /Identify a sparrow/);
+      assert.match(expected, /"thresholdScoreForCompletion":0\.2/);
       assert.equal(await root.parseZipJson(await zip(files)), expected);
-      assert.equal(await root.parseRemoteJson({ list: () => files.keys(), read: p => files.get(p) }), expected);
+      assert.equal(await root.parseRemoteJson(storage), expected);
+      files.set('lom.xml', lom('abc'));
+      assert.equal(root.parsePackage(files).error, 'PARSE');
+      assert.equal(JSON.parse(await root.parseZipJson(await zip(files))).error, 'PARSE');
+      assert.equal(JSON.parse(await root.parseRemoteJson(storage)).error, 'PARSE');
     }
   }
 });
