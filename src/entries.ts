@@ -49,7 +49,8 @@ export async function readEntries(
   if (readers.has('imsmanifest.xml')) {
     if (!await load('imsmanifest.xml')) return;
     const root = xml(files.get('imsmanifest.xml')!);
-    for (const meta of root?.descendants('metadata') ?? []) {
+    // Match the full binding even under file elements without normalized child names.
+    for (const meta of root?.descendants(node => node.name.toLowerCase() === 'metadata') ?? []) {
       // The full binding uses the last child or the attribute without trimming.
       const children = meta.children.filter(c => c.name.toLowerCase() === 'location');
       const exact = children.at(-1)?.text ??

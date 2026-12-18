@@ -225,3 +225,21 @@ test('storage loads exact external metadata attributes and child paths', async (
     }
   }
 });
+
+test('file metadata loads mixed-case external references for both SCORM versions', async () => {
+  for (const version of ['1.2', '2004 2nd Edition']) {
+    for (const meta of [
+      '<Metadata><adlcp:Location>lom.xml</adlcp:Location></Metadata>',
+      '<METADATA LOCATION="lom.xml"/>',
+    ]) {
+      const xml = manifest.replace('>1.2<', '>' + version + '<')
+        .replace('<adlcp:location>metadata/lesson.xml</adlcp:location>', '')
+        .replace('/>\n  </resources>', '><file href="birds.html">' + meta + '</file></resource></resources>');
+      const files = new Map([['imsmanifest.xml', xml], ['lom.xml', course.get('metadata/lesson.xml')]]);
+      const expected = root.parsePackageJson(files);
+      assert.match(expected, /Identify a sparrow/);
+      assert.equal(await root.parseZipJson(await zip(files)), expected);
+      assert.equal(await root.parseRemoteJson({ list: () => files.keys(), read: p => files.get(p) }), expected);
+    }
+  }
+});
