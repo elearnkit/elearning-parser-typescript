@@ -46,7 +46,7 @@ export function weight(raw = '1'): string {
 }
 
 // Compare the significant digits directly. A binary float rounds 1.0000000000000001 to 1.
-function inRange(raw: string, signed: boolean): boolean {
+export function inRange(raw: string, signed: boolean): boolean {
   if (decimal(raw) === undefined) return false;
   const { digits, scale } = parts(raw);
   if (!Number.isInteger(scale) || Math.abs(scale) > 2147483647) return false;

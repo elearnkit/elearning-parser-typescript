@@ -61,14 +61,14 @@ function sequencing(root: Element, scoCount: number): SequencingLevel {
   return minimal ? 'MINIMAL' : 'NONE';
 }
 
-function threshold(node: Element): CompletionThreshold {
+function threshold(node: Element, fourth: boolean): CompletionThreshold {
   const { completedByMeasure, minProgressMeasure, progressWeight } = node.attr;
   const text = node.text.trim();
   const simple = !!text && completedByMeasure === undefined &&
     minProgressMeasure === undefined && progressWeight === undefined;
   return {
     completedByMeasure: flag(completedByMeasure, simple),
-    minProgressMeasure: Number(measure(minProgressMeasure ?? (text || '1'))),
+    minProgressMeasure: Number(measure(minProgressMeasure ?? ((simple || !fourth) && text || '1'))),
     progressWeight: decimal(progressWeight) ?? 1,
   };
 }
@@ -305,6 +305,7 @@ export function parseScorm(files: ReadonlyMap<string, string>, validate = true):
   const primaryObjectives = new Map<string, string>();
   const rollupActions = new Map<string, string[]>();
   const hiddenNavigation = new Map<string, string[]>();
+  const edition = edition2004(versions?.at(-1)?.text.trim() || schema);
   const thresholds = new Map<string, CompletionThreshold>();
   const scoCount = resources.filter(isSco).length;
   let scoItems = 0;
@@ -338,7 +339,7 @@ export function parseScorm(files: ReadonlyMap<string, string>, validate = true):
       .map(node => node.text.trim()).filter(value => navigation.has(value));
     if (hidden?.length) hiddenNavigation.set(identifier, hidden);
     const completion = item.all('completionThreshold').at(-1);
-    if (completion) thresholds.set(identifier, threshold(completion));
+    if (completion) thresholds.set(identifier, threshold(completion, edition === 'SCORM_2004_4TH_EDITION'));
   }
   const common = {
     manifestFile, identifier: root.attr.identifier, title, launchUrl,
@@ -358,7 +359,7 @@ export function parseScorm(files: ReadonlyMap<string, string>, validate = true):
     },
   };
   return {
-    ...common, moduleType: 'SCORM_2004', edition: edition2004(versions?.at(-1)?.text.trim() || schema),
+    ...common, moduleType: 'SCORM_2004', edition,
     details: {
       ...(primaryObjectives.size && { primaryObjectives: Object.fromEntries(primaryObjectives) }),
       ...(rollupActions.size && { rollupActions: Object.fromEntries(rollupActions) }),

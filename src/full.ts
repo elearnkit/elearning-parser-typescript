@@ -98,7 +98,7 @@ function scoIds(values: (string | null)[]): (string | null)[] {
   return unique.sort((a, b) => bucket(a) - bucket(b));
 }
 
-function sequencing(manifest: Fields, items: Fields[], level: string): Fields {
+function sequencing(manifest: Fields, items: Fields[], level: string, fourth = false): Fields {
   const indicators = new Set<string>();
   for (const key of ['imsss', 'adlseq', 'adlnav']) {
     if (manifest['xmlns:' + key]) indicators.add(key.toUpperCase() + '_NAMESPACE');
@@ -150,7 +150,7 @@ function sequencing(manifest: Fields, items: Fields[], level: string): Fields {
       indicators.add('COMPLETION_THRESHOLD');
       if (key)
         completionThresholds[key] = Object.fromEntries(
-          Object.entries(item.completionThreshold).map(([k, v]) => [
+          Object.entries(item.completionThreshold).filter(([k]) => !k.startsWith('authored')).map(([k, v]) => [
             k,
             typeof v === 'boolean' ? v : new Decimal(String(v)),
           ]),
@@ -168,10 +168,10 @@ function sequencing(manifest: Fields, items: Fields[], level: string): Fields {
       if (key && seq.controlMode) controlModes[key] = seq.controlMode;
     }
     if (!key) continue;
-    const delivery =
-      seq?.deliveryControls ?? definitions.get(seq?.idRef)?.deliveryControls ?? defaults;
+    const declared = seq?.deliveryControls ?? definitions.get(seq?.idRef)?.deliveryControls;
+    const delivery = declared ?? defaults;
     activityDeliveryControls[key] = delivery;
-    if (Object.entries(defaults).some(([k, v]) => delivery[k] !== v))
+    if (fourth ? declared : Object.entries(defaults).some(([k, v]) => delivery[k] !== v))
       deliveryControlOverrides.push(key);
   }
   const flags = {
@@ -191,8 +191,8 @@ function sequencing(manifest: Fields, items: Fields[], level: string): Fields {
     for (const [key, suffix] of Object.entries(flags))
       if (seq[key]) indicators.add('SEQUENCING_' + suffix);
     if (
-      Object.values(seq.limitConditions ?? {}).some((v) =>
-        v instanceof Decimal ? Number(v.text) : v,
+      Object.entries(seq.limitConditions ?? {}).some(
+        ([key, v]) => !key.startsWith('authored') && (v instanceof Decimal ? Number(v.text) : v),
       )
     )
       indicators.add('SEQUENCING_LIMIT_CONDITIONS');
@@ -277,7 +277,7 @@ function scorm(reader: ManifestReader, root: Element, summary: ModuleMetadata): 
       ),
     };
   }
-  return { manifest, ...sequencing(manifest, items, summary.details.sequencingLevel) };
+  return { manifest, ...sequencing(manifest, items, summary.details.sequencingLevel, reader.fourth) };
 }
 
 /** Serialize complete metadata and validation, preserving numeric scale and field order. */
@@ -307,7 +307,7 @@ export function render(files: ReadonlyMap<string, string>, base: string, options
   if (summary.moduleType === 'AICC') fields = aicc(files, summary);
   else {
     const root = xml(files.get(summary.manifestFile)!)!;
-    const reader = new ManifestReader(files);
+    const reader = new ManifestReader(files, summary.edition === 'SCORM_2004_4TH_EDITION');
     if (summary.moduleType.startsWith('SCORM')) {
       fields = scorm(reader, root, summary);
       if (mode !== 'metadata') issues = scormIssues(root, summary.moduleType === 'SCORM_12');
