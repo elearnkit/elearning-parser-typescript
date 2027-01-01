@@ -155,9 +155,7 @@ export class ManifestReader {
           const valid = this.fourth ? inRange(value, true) : n !== undefined && Math.abs(n) <= 1;
           value = valid ? measure(value) : null;
         }
-        if (key === 'minimumPercent')
-          value = this.fourth ? completionScore(value) ?? null
-            : decimal(value) === undefined ? null : String(Number(value));
+        if (key === 'minimumPercent') value = completionScore(value) ?? null;
         if (key === 'targetObjectiveID') {
           try {
             value = this.fourth ? value.replace(/%(?:20|09|0a|0d)/gi, ' ') : decodeURIComponent(value);

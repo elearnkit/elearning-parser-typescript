@@ -236,3 +236,17 @@ test('threshold provenance, empty overrides and objective families survive compl
   assert.equal(adl.writeRawScore, true);
   assert.notEqual(base.authoredTargetObjectiveID, adl.authoredTargetObjectiveID);
 });
+
+test('older rollup rules preserve percent scale without authored fields', () => {
+  for (const edition of ['2nd', '3rd']) {
+    const xml = manifest.replace('1.2', '2004 ' + edition + ' Edition').replace(
+      '</item>',
+      '<sequencing><rollupRules><rollupRule minimumPercent="-0.000"/></rollupRules></sequencing></item>',
+    );
+    const { metadata } = JSON.parse(parsePackageJson(new Map([['imsmanifest.xml', xml]])));
+    const item = metadata.manifest.organizations.organizationList[0].items[0];
+    const rule = item.sequencing.rollupRules.rollupRuleList[0];
+    assert.equal(rule.minimumPercent, '0.000');
+    assert.ok(!('authoredMinimumPercent' in rule));
+  }
+});
