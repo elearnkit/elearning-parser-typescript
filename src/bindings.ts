@@ -101,6 +101,10 @@ export const models: Record<string, Record<string, [string, string, string | boo
     "mapList": ["map", "*map", null],
   },
   "map": {
+    "authoredReadSharedData": ["readSharedData", "fourth:bool", null],
+    "effectiveReadSharedData": ["readSharedData", "fourth:bool", true],
+    "authoredWriteSharedData": ["writeSharedData", "fourth:bool", null],
+    "effectiveWriteSharedData": ["writeSharedData", "fourth:bool", true],
     "targetID": ["targetID", "text", null],
     "readSharedData": ["readSharedData", "bool", true],
     "writeSharedData": ["writeSharedData", "bool", false],
@@ -143,6 +147,10 @@ export const models: Record<string, Record<string, [string, string, string | boo
     "objectiveSetByContent": ["objectiveSetByContent", "bool", false],
   },
   "limits": {
+    "authoredActivityAbsoluteDurationLimit": ["activityAbsoluteDurationLimit", "fourth:text", null],
+    "authoredActivityExperiencedDurationLimit": ["activityExperiencedDurationLimit", "fourth:text", null],
+    "authoredAttemptAbsoluteDurationLimit": ["attemptAbsoluteDurationLimit", "fourth:text", null],
+    "authoredAttemptExperiencedDurationLimit": ["attemptExperiencedDurationLimit", "fourth:text", null],
     "activityAbsoluteDurationLimit": ["activityAbsoluteDurationLimit", "duration", null],
     "activityExperiencedDurationLimit": ["activityExperiencedDurationLimit", "duration", null],
     "attemptAbsoluteDurationLimit": ["attemptAbsoluteDurationLimit", "duration", null],
@@ -156,12 +164,14 @@ export const models: Record<string, Record<string, [string, string, string | boo
     "objectiveList": ["objective", "*objective", null],
   },
   "objective": {
+    "authoredMinNormalizedMeasure": ["minNormalizedMeasure", "fourth:text", null],
     "objectiveID": ["objectiveID", "text", null],
     "satisfiedByMeasure": ["satisfiedByMeasure", "bool", false],
     "minNormalizedMeasure": ["minNormalizedMeasure", "float", null],
     "mapInfo": ["mapInfo", "*mapping", null],
   },
   "mapping": {
+    "authoredTargetObjectiveID": ["targetObjectiveID", "fourth:text", null],
     "targetObjectiveID": ["targetObjectiveID", "text", null],
     "readCompletionStatus": ["readCompletionStatus", "bool", true],
     "readNormalizedMeasure": ["readNormalizedMeasure", "bool", true],
@@ -178,6 +188,7 @@ export const models: Record<string, Record<string, [string, string, string | boo
     "mapInfoList": ["mapInfo", "*adlMap", null],
   },
   "adlMap": {
+    "authoredTargetObjectiveID": ["targetObjectiveID", "fourth:text", null],
     "targetObjectiveID": ["targetObjectiveID", "text", null],
     "readCompletionStatus": ["readCompletionStatus", "bool", true],
     "readRawScore": ["readRawScore", "bool", true],
@@ -201,12 +212,14 @@ export const models: Record<string, Record<string, [string, string, string | boo
     "preventActivation": ["preventActivation", "bool", false],
   },
   "rollupRules": {
+    "authoredObjectiveMeasureWeight": ["objectiveMeasureWeight", "fourth:text", null],
     "objectiveMeasureWeight": ["objectiveMeasureWeight", "float", 1.0],
     "rollupObjectiveSatisfied": ["rollupObjectiveSatisfied", "bool", true],
     "rollupProgressCompletion": ["rollupProgressCompletion", "bool", true],
     "rollupRuleList": ["rollupRule", "*rollup", null],
   },
   "rollup": {
+    "authoredMinimumPercent": ["minimumPercent", "fourth:text", null],
     "childActivitySet": ["childActivitySet", "text", "all"],
     "minimumCount": ["minimumCount", "int", 0],
     "minimumPercent": ["minimumPercent", "text", "0"],
@@ -214,6 +227,8 @@ export const models: Record<string, Record<string, [string, string, string | boo
     "rollupConditions": ["rollupConditions", "rollupConditions", null],
   },
   "rollupConditions": {
+    "authoredConditionCombination": ["conditionCombination", "fourth:text", null],
+    "effectiveConditionCombination": ["conditionCombination", "fourth:text", "any"],
     "conditionCombination": ["conditionCombination", "text", "any"],
     "rollupConditionList": ["rollupCondition", "*rollupCondition", null],
   },
@@ -241,10 +256,13 @@ export const models: Record<string, Record<string, [string, string, string | boo
     "ruleConditions": ["ruleConditions", "conditions", null],
   },
   "conditions": {
+    "authoredConditionCombination": ["conditionCombination", "fourth:text", null],
+    "effectiveConditionCombination": ["conditionCombination", "fourth:text", "all"],
     "conditionCombination": ["conditionCombination", "text", "any"],
     "ruleConditionList": ["ruleCondition", "*condition", null],
   },
   "condition": {
+    "authoredMeasureThreshold": ["measureThreshold", "fourth:text", null],
     "condition": ["condition", "text", null],
     "measureThreshold": ["measureThreshold", "text", null],
     "operator": ["operator", "text", "noOp"],

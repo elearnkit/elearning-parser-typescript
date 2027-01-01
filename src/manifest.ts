@@ -1,4 +1,4 @@
-import { completionScore, limitTime, measure, weight } from './measures.ts';
+import { completionScore, inRange, limitTime, measure, weight } from './measures.ts';
 import { models } from './bindings.ts';
 import { decimal, externalXml, type Element } from './xml.ts';
 import { Decimal, floating } from './wire.ts';
@@ -53,7 +53,10 @@ function language(node: Element, preserve = false): Fields {
 }
 
 export class ManifestReader {
-  constructor(private readonly files: ReadonlyMap<string, string>) {}
+  constructor(
+    private readonly files: ReadonlyMap<string, string>,
+    readonly fourth = false,
+  ) {}
 
   read(node: Element | undefined, kind: string): any {
     if (!node) return null;
@@ -68,10 +71,17 @@ export class ManifestReader {
         const simple =
           !!text &&
           !['completedByMeasure', 'minProgressMeasure', 'progressWeight'].some((k) => k in a);
-        const minimum = a.minProgressMeasure ?? (text || '1');
+        const minimum = a.minProgressMeasure ?? ((simple || !this.fourth) && text || '1');
         return {
+          ...(this.fourth ? {
+            authoredText: text ? node.text : null,
+            authoredCompletedByMeasure: a.completedByMeasure === undefined ? null
+              : ['true', '1'].includes(a.completedByMeasure.trim().toLowerCase()),
+            authoredMinProgressMeasure: a.minProgressMeasure ?? null,
+            authoredProgressWeight: a.progressWeight ?? null,
+          } : {}),
           completedByMeasure: ['true', '1'].includes(
-            (a.completedByMeasure ?? String(simple)).toLowerCase(),
+            (a.completedByMeasure ?? String(simple)).trim().toLowerCase(),
           ),
           minProgressMeasure: measure(minimum),
           progressWeight: weight(a.progressWeight),
@@ -104,7 +114,10 @@ export class ManifestReader {
       if (!children.has(key)) children.set(key, []);
       children.get(key)!.push(child);
     }
-    for (const [key, [name, type, fallback]] of Object.entries(models[kind])) {
+    for (const [key, [name, binding, fallback]] of Object.entries(models[kind])) {
+      const scoped = binding.startsWith('fourth:');
+      if (scoped && !this.fourth) continue;
+      const type = scoped ? binding.slice('fourth:'.length) : binding;
       let source = name.toLowerCase();
       if (source === 'metadataschema' && children.has('metadatascheme')) source = 'metadatascheme';
       if (kind === 'time' && source === 'duration' && children.has('datetime')) source = 'datetime';
@@ -139,13 +152,13 @@ export class ManifestReader {
       if (typeof value === 'string') {
         if (key === 'measureThreshold') {
           const n = decimal(value);
-          value = n !== undefined && Math.abs(n) <= 1 ? measure(value) : null;
+          const valid = this.fourth ? inRange(value, true) : n !== undefined && Math.abs(n) <= 1;
+          value = valid ? measure(value) : null;
         }
-        if (key === 'minimumPercent')
-          value = decimal(value) === undefined ? null : String(Number(value));
+        if (key === 'minimumPercent') value = completionScore(value) ?? null;
         if (key === 'targetObjectiveID') {
           try {
-            value = decodeURIComponent(value);
+            value = this.fourth ? value.replace(/%(?:20|09|0a|0d)/gi, ' ') : decodeURIComponent(value);
           } catch {
             /* Keep malformed percent literals. */
           }

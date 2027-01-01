@@ -98,6 +98,25 @@ for byte comparisons. Parsing and reserializing it can change decimal precision
 and object order. The existing summary APIs still expose title and launch URL.
 Directory errors can include the absolute package path in a validation message.
 
+For SCORM 2004 fourth edition, the full manifest adds nullable authored
+attributes and effective values. Use `effectiveWriteSharedData` on each map,
+`effectiveConditionCombination` on each condition group and
+`authoredAttemptAbsoluteDurationLimit` on limit conditions. A null authored
+value means omission. Missing keys indicate unavailable evidence. The original
+fields retain legacy defaults and numeric seconds. Strict draft 8 consumers
+can use the parser specification's `runner/draft8.py` filter.
+
+Draft 10 adds nullable authored strings for the original threshold text,
+decimal controls and objective map targets. The nullable boolean
+`authoredCompletedByMeasure` distinguishes false from omission. Use
+`authoredTargetObjectiveID` for exact identity. Only IMS maps supply
+satisfaction and normalized measure. Use only ADL maps for completion, progress
+and scores. On IMS maps, ignore the legacy `readCompletionStatus` (default
+`true`) and `writeCompletionStatus` (default `false`) fields. Keep local and
+referenced groups separate, including empty objects. See the parser
+specification's `specification/contract.md` for the
+field map and `runner/draft9.py` for the previous wire shape.
+
 ## Portable API
 
 For a decoded package, include UTF-8 text and the relative paths of marker
@@ -246,7 +265,7 @@ primary objective IDs, rollup actions in declaration order and hidden navigation
 controls. AICC uses the first ROOT member in the course structure to resolve the
 launch file and descriptor, preserving the AU file's unit order. Multiple Tin Can
 launches and eLearnKit text extensions describe the first activity only.
-See the [shared contract](https://github.com/elearnkit/elearning-parser-spec/blob/18a0cb26541ab2b2a072f55dd43adff56cfa0acd/specification/contract.md).
+See the [shared contract](https://github.com/elearnkit/elearning-parser-spec/blob/ae75010a365763229aa5057aa0e670d1ee75cb2a/specification/contract.md).
 
 ## Scope
 

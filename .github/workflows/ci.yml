@@ -47,7 +47,7 @@ jobs:
       - run: npm run test:package
       - run: deno publish --dry-run --no-lock
       - run: npx playwright install --with-deps --only-shell chromium
-      - uses: elearnkit/elearning-parser-spec@18a0cb26541ab2b2a072f55dd43adff56cfa0acd # v0.6.0-draft.6
+      - uses: elearnkit/elearning-parser-spec@ae75010a365763229aa5057aa0e670d1ee75cb2a # v0.6.0-draft.11
         with:
           implementation: TypeScript
         env:

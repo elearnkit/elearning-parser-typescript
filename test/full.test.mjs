@@ -154,3 +154,99 @@ test('ZIP metadata keeps exact dot segments distinct from normalized paths', asy
     }
   }
 });
+
+test('fourth edition keeps authored attributes alongside legacy values', () => {
+  const source = `<manifest identifier="m" xmlns:imsss="http://www.imsglobal.org/xsd/imsss"
+    xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_v1p3">
+  <metadata><schemaversion>2004 4th Edition</schemaversion></metadata>
+  <organizations default="o"><organization identifier="o"><title>Demo</title>
+    <item identifier="a" identifierref="r">
+      <adlcp:data><adlcp:map targetID="notes" readSharedData="0"/></adlcp:data>
+      <imsss:sequencing>
+        <imsss:sequencingRules><imsss:preConditionRule>
+          <imsss:ruleConditions><imsss:ruleCondition condition="always"/></imsss:ruleConditions>
+          <imsss:ruleAction action="skip"/>
+        </imsss:preConditionRule></imsss:sequencingRules>
+        <imsss:limitConditions attemptAbsoluteDurationLimit="P1M"/>
+      </imsss:sequencing>
+    </item>
+  </organization></organizations>
+  <resources><resource identifier="r" href="start.html" adlcp:scormType="sco"/></resources>
+</manifest>`;
+  const { metadata } = JSON.parse(parsePackageJson(new Map([['imsmanifest.xml', source]])));
+  const item = metadata.manifest.organizations.organizationList[0].items[0];
+  const mapping = item.data.mapList[0];
+  assert.equal(mapping.authoredWriteSharedData, null);
+  assert.equal(mapping.effectiveWriteSharedData, true);
+  assert.equal(mapping.authoredReadSharedData, false);
+  const { sequencingRules, limitConditions } = item.sequencing;
+  const group = sequencingRules.preConditionRules[0].ruleConditions;
+  assert.equal(group.authoredConditionCombination, null);
+  assert.equal(group.effectiveConditionCombination, 'all');
+  assert.equal(limitConditions.authoredAttemptAbsoluteDurationLimit, 'P1M');
+  assert.equal(limitConditions.attemptAbsoluteDurationLimit, 0);
+  assert.ok(!metadata.sequencingIndicators.includes('SEQUENCING_LIMIT_CONDITIONS'));
+});
+
+test('threshold provenance, empty overrides and objective families survive complete JSON', () => {
+  const source = `<manifest identifier="m" xmlns="http://www.imsglobal.org/xsd/imscp_v1p1"
+    xmlns:imsss="http://www.imsglobal.org/xsd/imsss"
+    xmlns:adlseq="http://www.adlnet.org/xsd/adlseq_v1p3"
+    xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_v1p3">
+  <metadata><schemaversion>2004 4th Edition</schemaversion></metadata>
+  <organizations default="o"><organization identifier="o"><title>Demo</title>
+    <item identifier="a" identifierref="r">
+      <adlcp:completionThreshold completedByMeasure="0" minProgressMeasure="0.50001"
+          progressWeight="0.5000">0.9</adlcp:completionThreshold>
+      <imsss:sequencing IDRef="s">
+        <imsss:sequencingRules/>
+        <imsss:objectives><imsss:primaryObjective objectiveID="p">
+          <imsss:minNormalizedMeasure>-0.50000000000000001</imsss:minNormalizedMeasure>
+          <imsss:mapInfo targetObjectiveID="urn:a%20b" readSatisfiedStatus="0"/>
+        </imsss:primaryObjective></imsss:objectives>
+        <adlseq:objectives><adlseq:objective objectiveID="p">
+          <adlseq:mapInfo targetObjectiveID="urn:a%09b" writeRawScore="1"/>
+        </adlseq:objective></adlseq:objectives>
+      </imsss:sequencing>
+    </item>
+  </organization></organizations>
+  <resources><resource identifier="r" type="webcontent" href="start.html" adlcp:scormType="sco"/></resources>
+  <imsss:sequencingCollection><imsss:sequencing ID="s">
+    <imsss:rollupRules objectiveMeasureWeight="0.50000000000000001"/>
+  </imsss:sequencing></imsss:sequencingCollection>
+</manifest>`;
+  const { manifest } = JSON.parse(parsePackageJson(new Map([['imsmanifest.xml', source]]))).metadata;
+  const item = manifest.organizations.organizationList[0].items[0];
+  const threshold = item.completionThreshold;
+  assert.equal(threshold.authoredCompletedByMeasure, false);
+  assert.equal(threshold.completedByMeasure, false);
+  assert.equal(threshold.authoredMinProgressMeasure, '0.50001');
+  assert.equal(threshold.authoredProgressWeight, '0.5000');
+  assert.equal(threshold.authoredText, '0.9');
+  const seq = item.sequencing;
+  assert.ok(seq.sequencingRules);
+  assert.equal(seq.rollupRules, null);
+  const definition = manifest.sequencingCollection.sequencingList[0];
+  assert.equal(definition.rollupRules.authoredObjectiveMeasureWeight, '0.50000000000000001');
+  const primary = seq.objectives.primaryObjective;
+  assert.equal(primary.authoredMinNormalizedMeasure, '-0.50000000000000001');
+  const base = primary.mapInfo[0];
+  const adl = seq.adlObjectives.objectiveList[0].mapInfoList[0];
+  assert.equal(base.readSatisfiedStatus, false);
+  assert.equal(adl.writeRawScore, true);
+  assert.notEqual(base.authoredTargetObjectiveID, adl.authoredTargetObjectiveID);
+});
+
+test('older rollup rules preserve percent scale without authored fields', () => {
+  for (const edition of ['2nd', '3rd']) {
+    const xml = manifest.replace('1.2', '2004 ' + edition + ' Edition').replace(
+      '</item>',
+      '<sequencing><rollupRules><rollupRule minimumPercent="-0.000"/></rollupRules></sequencing></item>',
+    );
+    const { metadata } = JSON.parse(parsePackageJson(new Map([['imsmanifest.xml', xml]])));
+    const item = metadata.manifest.organizations.organizationList[0].items[0];
+    const rule = item.sequencing.rollupRules.rollupRuleList[0];
+    assert.equal(rule.minimumPercent, '0.000');
+    assert.ok(!('authoredMinimumPercent' in rule));
+  }
+});
